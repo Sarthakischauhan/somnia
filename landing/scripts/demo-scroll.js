@@ -1,6 +1,15 @@
 // Append to the separately hosted sample dashboard's app/demo-shim.js.
 (() => {
   if (window.parent === window) return;
+
+  // The iframe owns its scrollbars; parent CSS cannot style them.
+  const styles = document.createElement('style');
+  styles.textContent = `
+    *, *::before, *::after { scrollbar-width: none !important; }
+    *::-webkit-scrollbar { display: none !important; }
+    [class*="rounded"] { border-radius: 4px !important; }
+  `;
+  document.head.append(styles);
   let parentOrigin;
   let touchY;
 
