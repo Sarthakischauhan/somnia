@@ -90,7 +90,7 @@ nav { display: flex; align-items: center; justify-content: space-between; height
 @media (max-width: 900px) {
   .walkthrough { display: block; }
   .walk-stage { display: none; }
-  .walk-chapters { display: grid; gap: 32px; }
+  .walk-chapters { display: grid; gap: clamp(48px, 8vw, 72px); }
   .walk-chapter { min-height: 0; padding: 0; }
   .walk-copy { opacity: 1; transform: none; }
   .walk-inline { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: var(--radius); }
