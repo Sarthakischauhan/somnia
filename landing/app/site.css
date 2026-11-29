@@ -45,8 +45,7 @@ nav { display: flex; align-items: center; justify-content: space-between; height
 .agent-loop { display: flex; align-items: center; gap: 12px; margin-top: 48px; color: var(--soft); font-size: 13.5px; }
 .agent-loop-window { height: 40px; overflow: hidden; }
 .agent-loop-track { display: grid; justify-items: start; animation: agent-roll 12s cubic-bezier(.65,0,.35,1) infinite; }
-.agent-loop[data-paused='true'] .agent-loop-track { animation-play-state: paused; }
-.agent-loop-toggle { border: 0; background: none; padding: 4px; color: var(--soft); cursor: pointer; }
+.agent-loop:hover .agent-loop-track { animation-play-state: paused; }
 @keyframes agent-roll {
   0%, 19% { transform: translateY(0); }
   25%, 44% { transform: translateY(-40px); }
@@ -58,7 +57,7 @@ nav { display: flex; align-items: center; justify-content: space-between; height
   .agent-loop { flex-wrap: wrap; }
   .agent-loop-window { height: auto; }
   .agent-loop-track { display: flex; flex-wrap: wrap; gap: 8px; animation: none; }
-  .agent-loop-track > :last-child, .agent-loop-toggle { display: none; }
+  .agent-loop-track > :last-child { display: none; }
 }
 
 /* Dashboard screenshot, cropped by its frame and fading into the night. */

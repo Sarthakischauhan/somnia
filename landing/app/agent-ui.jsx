@@ -29,9 +29,8 @@ function Box({ label, code, html, next }) {
 }
 
 export function AgentLoop({ basePath }) {
-  const [paused, setPaused] = useState(false);
   return (
-    <div className="agent-loop" data-paused={paused}>
+    <div className="agent-loop">
       <span>Works with</span>
       <ul className="sr-only">{agents.map(a => <li key={a.id}>{a.title}</li>)}</ul>
       <div className="agent-loop-window" aria-hidden="true">
@@ -41,7 +40,6 @@ export function AgentLoop({ basePath }) {
           ))}
         </div>
       </div>
-      <button type="button" className="agent-loop-toggle" onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}<span className="sr-only"> agent animation</span></button>
     </div>
   );
 }

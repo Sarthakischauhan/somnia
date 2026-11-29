@@ -21,11 +21,12 @@ export default function Walkthrough({ flows, basePath }) {
       const { top, bottom, height } = player.getBoundingClientRect();
       const viewport = window.innerHeight;
       const inView = Math.min(bottom, viewport) - Math.max(top, 0) >= height * 0.6;
-      const readingLine = viewport * 0.58;
+      const stacked = window.matchMedia('(max-width: 900px)').matches;
+      const readingLine = stacked ? height + (viewport - height) * 0.35 : viewport * 0.12 + height * 0.5;
       const distances = steps.map(step => step.getBoundingClientRect().top - readingLine);
       let next = 0;
       distances.forEach((distance, i) => {
-        if (Math.abs(distance) < Math.abs(distances[next])) next = i;
+        if (distance <= 0) next = i;
       });
       distances.forEach((distance, i) => {
         const progress = Math.max(-1, Math.min(1, distance / (viewport * 0.52)));
@@ -37,7 +38,7 @@ export default function Walkthrough({ flows, basePath }) {
         setActive(next);
       }
 
-      const target = inView && !document.hidden && !motion.matches ? next : null;
+      const target = inView && distances[next] <= 0 && !document.hidden && !motion.matches ? next : null;
       if (target === playing) return;
       if (playing !== null) clips[playing].pause();
       playing = target;

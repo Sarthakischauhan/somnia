@@ -14,8 +14,7 @@ const snippets = Object.fromEntries([
 ].map(([id, code]) => [id, markdown.render(`\`\`\`bash\n${code}\n\`\`\``)]));
 
 function getDemoUrl() {
-  const value = process.env.SOMNIA_DEMO_URL;
-  if (!value) return null;
+  const value = process.env.SOMNIA_DEMO_URL || 'https://somnia-dashboard-demo.vercel.app/app/sessions/';
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('SOMNIA_DEMO_URL must be an HTTPS URL without credentials');
