@@ -98,7 +98,7 @@ nav { display: flex; align-items: center; justify-content: space-between; height
 .steps { display: grid; gap: 10px; }
 .box { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
 .box .bar { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--soft); }
-.box .code-markdown { font-size: 13px; line-height: 1.75; }
+.box .code-markdown { background: var(--panel); border: 0; font-size: 13px; line-height: 1.75; }
 .box .next { padding: 0 16px 16px; font-size: 14px; color: var(--soft); }
 .setup .agents { margin-top: 0; }
 .setup .pick { font-size: 13.5px; color: var(--faint); margin-bottom: 12px; }

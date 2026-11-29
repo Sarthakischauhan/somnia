@@ -14,11 +14,24 @@ export function Glyph({ agent, basePath }) {
   );
 }
 
+const codeTheme = {
+  name: 'somnia',
+  shikiTheme: 'anysphere',
+  colors: {
+    background: 'var(--panel)', foreground: 'var(--ink)', comment: 'var(--soft)',
+    keyword: 'var(--moon)', string: '#a9d6a1', function: 'var(--moon)',
+    variable: 'var(--ink)', number: 'var(--moon)', operator: 'var(--ink)',
+    punctuation: 'var(--ink)', type: 'var(--moon)', tag: 'var(--moon)',
+    attribute: 'var(--ink)', constant: 'var(--moon)',
+    surface: 'var(--raise)', overlay: 'var(--soft)', subtext: 'var(--soft)',
+  },
+};
+
 function Box({ label, code, next }) {
   return (
     <div className="box">
       <div className="bar">{label}</div>
-      <CodeMarkdown language="bash" theme="anysphere" font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
+      <CodeMarkdown language="bash" theme={codeTheme} style={{ borderRadius: 0 }} font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
       {next && <p className="next">{next}</p>}
     </div>
   );
