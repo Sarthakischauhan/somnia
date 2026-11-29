@@ -1,10 +1,12 @@
 # Somnia landing site
 
-A standalone static Next.js homepage. The product preview is a WebP screenshot of a sample workspace, and the walkthroughs are short MP4s that load when played. The deployment does not include the dashboard app or require the Somnia API, worker, or database.
+A standalone static Next.js homepage with an embedded interactive dashboard. The scroll-linked walkthroughs are short MP4s that load only when played. Visitors with reduced motion enabled see still previews instead. The landing deployment does not bundle the dashboard app or require the Somnia API, worker, or database.
 
 ## Deploy on Vercel
 
-Import the repository as a Next.js project and set **Root Directory** to `landing`. Keep the default install and build settings. No environment variables are required.
+Import the repository as a Next.js project and set **Root Directory** to `landing`. Keep the default install and build settings. No environment variables are required for the static preview.
+
+The hero embeds the [public sample dashboard](https://somnia-dashboard-demo.vercel.app/app/sessions/) from a separate Vercel project. It uses sample data and does not save changes. Setup commands use `@sarchauhan/code-markdown` and its built-in Copy button. While embedded, the dashboard forwards vertical wheel and touch gestures to the landing page. When refreshing the separate sample deployment, append `scripts/demo-scroll.js` to its `public/app/demo-shim.js` once. The full-page demo keeps its own scrolling.
 
 ## Preview locally
 

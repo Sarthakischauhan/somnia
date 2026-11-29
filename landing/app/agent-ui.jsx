@@ -1,43 +1,76 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CodeMarkdown } from '@sarchauhan/code-markdown';
+import '@sarchauhan/code-markdown/styles.css';
 import { agents, bootstrap } from './agents';
 
-const glyphs = {
-  terminal: <path d="M3 4.5 7 8l-4 3.5M8.5 12h5" />,
-  code: <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />,
-  bolt: <path d="M9 1.8 3.5 9h4L7 14.2 12.5 7h-4L9 1.8Z" />,
-  wave: <path d="M2 8h1.5M5 5v6M8 3v10M11 5.5v5M14 8h-.5" />,
-};
-
-// Official logo if one was added to public/agents/, otherwise a plain line glyph.
-export function Glyph({ agent, logos, basePath }) {
+export function Glyph({ agent, basePath }) {
+  const ext = agent.id === 'symphony' ? 'webp' : 'svg';
   return (
-    <span className="glyph" aria-hidden="true">
-      {logos[agent.id]
-        ? <img src={`${basePath}/agents/${logos[agent.id]}`} alt="" />
-        : <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{glyphs[agent.glyph]}</svg>}
+    <span className={`glyph glyph-${agent.id}`} aria-hidden="true">
+      <img src={`${basePath}/agents/${agent.id}.${ext}`} alt="" />
     </span>
   );
 }
 
+const codeTheme = {
+  name: 'somnia',
+  shikiTheme: 'anysphere',
+  colors: {
+    background: 'var(--panel)', foreground: 'var(--ink)', comment: 'var(--soft)',
+    keyword: 'var(--moon)', string: '#a9d6a1', function: 'var(--moon)',
+    variable: 'var(--ink)', number: 'var(--moon)', operator: 'var(--ink)',
+    punctuation: 'var(--ink)', type: 'var(--moon)', tag: 'var(--moon)',
+    attribute: 'var(--ink)', constant: 'var(--moon)',
+    surface: 'var(--raise)', overlay: 'var(--soft)', subtext: 'var(--soft)',
+  },
+};
+
 function Box({ label, code, next }) {
-  const [status, setStatus] = useState('Copy');
-  async function copy() {
-    try { await navigator.clipboard.writeText(code); setStatus('Copied'); }
-    catch { setStatus('Select to copy'); }
-    setTimeout(() => setStatus('Copy'), 1800);
-  }
   return (
     <div className="box">
-      <div className="bar"><span>{label}</span><button type="button" onClick={copy} aria-label={`Copy: ${label}`}>{status}</button></div>
-      <pre tabIndex={0}><code>{code}</code></pre>
+      <div className="bar">{label}</div>
+      <CodeMarkdown language="bash" theme={codeTheme} style={{ borderRadius: 0 }} font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
       {next && <p className="next">{next}</p>}
     </div>
   );
 }
 
-export function AgentSetup({ logos, basePath }) {
+export function DemoFrame({ url }) {
+  const frame = useRef(null);
+  useEffect(() => {
+    const origin = new URL(url).origin;
+    function scroll(event) {
+      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+      const { type, deltaY } = event.data ?? {};
+      if (type !== 'somnia-demo-scroll' || !Number.isFinite(deltaY)) return;
+      window.scrollBy({ top: Math.max(-innerHeight, Math.min(innerHeight, deltaY)), behavior: 'instant' });
+    }
+    window.addEventListener('message', scroll);
+    frame.current?.contentWindow?.postMessage({ type: 'somnia-demo-scroll-init' }, origin);
+    return () => window.removeEventListener('message', scroll);
+  }, [url]);
+  return <iframe ref={frame} src={url} title="Interactive Somnia sample dashboard" sandbox="allow-scripts allow-same-origin allow-forms" allow="clipboard-write" referrerPolicy="no-referrer" onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'somnia-demo-scroll-init' }, new URL(url).origin)} />;
+}
+
+export function AgentLoop({ basePath }) {
+  return (
+    <div className="agent-loop">
+      <span>Works with</span>
+      <ul className="sr-only">{agents.map(a => <li key={a.id}>{a.title}</li>)}</ul>
+      <div className="agent-loop-window" aria-hidden="true">
+        <div className="agent-loop-track">
+          {[...agents, agents[0]].map((a, i) => (
+            <div key={i} className="agent"><Glyph agent={a} basePath={basePath} />{a.title}</div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AgentSetup({ basePath }) {
   const [id, setId] = useState(agents[0].id);
   const agent = agents.find((a) => a.id === id);
   return (
@@ -47,14 +80,14 @@ export function AgentSetup({ logos, basePath }) {
         <div className="agents" role="group" aria-label="Agent">
           {agents.map((a) => (
             <button key={a.id} type="button" className="agent" aria-pressed={a.id === id} onClick={() => setId(a.id)}>
-              <Glyph agent={a} logos={logos} basePath={basePath} />{a.title}
+              <Glyph agent={a} basePath={basePath} />{a.title}
             </button>
           ))}
         </div>
       </div>
       <div className="steps">
         <Box label="1 · Install the CLI and sign in" code={bootstrap} />
-        <Box label={`2 · Connect ${agent.title}`} code={agent.install} next={agent.next} />
+        <Box key={agent.id} label={`2 · Connect ${agent.title}`} code={agent.install} next={agent.next} />
       </div>
     </div>
   );

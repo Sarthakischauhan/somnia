@@ -1,12 +1,3 @@
-# Agent logos
+# Agent marks
 
-The page shows a plain line glyph for each agent until an official logo is added here. Use each company's own logo files from their brand or press page, and follow their usage guidelines.
-
-Name each file after the agent's id in `app/agents.js`:
-
-- `claude-code.svg`
-- `codex.svg`
-- `grok.svg`
-- `symphony.svg`
-
-`.png` and `.webp` work too. The build picks them up automatically.
+Claude, Codex, and Grok SVGs are sourced from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.106.0). The Symphony WebP is a compact rasterization of the [project's own wordmark](https://github.com/Sarthakischauhan/symphony/blob/main/coding_agent/web-ui/public/symphony-logo.svg). Brand marks identify supported integrations; they do not imply endorsement.
