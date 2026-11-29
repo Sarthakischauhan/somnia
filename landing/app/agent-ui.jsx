@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CodeMarkdown } from '@sarchauhan/code-markdown';
+import '@sarchauhan/code-markdown/styles.css';
 import { agents, bootstrap } from './agents';
 
 export function Glyph({ agent, basePath }) {
@@ -12,20 +14,31 @@ export function Glyph({ agent, basePath }) {
   );
 }
 
-function Box({ label, code, html, next }) {
-  const [status, setStatus] = useState('Copy');
-  async function copy() {
-    try { await navigator.clipboard.writeText(code); setStatus('Copied'); }
-    catch { setStatus('Select to copy'); }
-    setTimeout(() => setStatus('Copy'), 1800);
-  }
+function Box({ label, code, next }) {
   return (
     <div className="box">
-      <div className="bar"><span>{label}</span><button type="button" onClick={copy} aria-label={`Copy: ${label}`}>{status}</button></div>
-      <div className="snippet" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="bar">{label}</div>
+      <CodeMarkdown language="bash" theme="anysphere" font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
       {next && <p className="next">{next}</p>}
     </div>
   );
+}
+
+export function DemoFrame({ url }) {
+  const frame = useRef(null);
+  useEffect(() => {
+    const origin = new URL(url).origin;
+    function scroll(event) {
+      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+      const { type, deltaY } = event.data ?? {};
+      if (type !== 'somnia-demo-scroll' || !Number.isFinite(deltaY)) return;
+      window.scrollBy({ top: Math.max(-innerHeight, Math.min(innerHeight, deltaY)), behavior: 'instant' });
+    }
+    window.addEventListener('message', scroll);
+    frame.current?.contentWindow?.postMessage({ type: 'somnia-demo-scroll-init' }, origin);
+    return () => window.removeEventListener('message', scroll);
+  }, [url]);
+  return <iframe ref={frame} src={url} title="Interactive Somnia sample dashboard" sandbox="allow-scripts allow-same-origin allow-forms" allow="clipboard-write" referrerPolicy="no-referrer" onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'somnia-demo-scroll-init' }, new URL(url).origin)} />;
 }
 
 export function AgentLoop({ basePath }) {
@@ -44,7 +57,7 @@ export function AgentLoop({ basePath }) {
   );
 }
 
-export function AgentSetup({ snippets, basePath }) {
+export function AgentSetup({ basePath }) {
   const [id, setId] = useState(agents[0].id);
   const agent = agents.find((a) => a.id === id);
   return (
@@ -60,8 +73,8 @@ export function AgentSetup({ snippets, basePath }) {
         </div>
       </div>
       <div className="steps">
-        <Box label="1 · Install the CLI and sign in" code={bootstrap} html={snippets.bootstrap} />
-        <Box key={agent.id} label={`2 · Connect ${agent.title}`} code={agent.install} html={snippets[agent.id]} next={agent.next} />
+        <Box label="1 · Install the CLI and sign in" code={bootstrap} />
+        <Box key={agent.id} label={`2 · Connect ${agent.title}`} code={agent.install} next={agent.next} />
       </div>
     </div>
   );

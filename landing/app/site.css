@@ -97,14 +97,8 @@ nav { display: flex; align-items: center; justify-content: space-between; height
 .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px; margin-top: 40px; align-items: start; }
 .steps { display: grid; gap: 10px; }
 .box { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
-.box .bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--soft); }
-.box .bar button { background: none; border: 1px solid var(--line2); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; color: var(--soft); }
-.box .bar button:hover { color: var(--ink); }
-.box pre { padding: 16px; font: 400 13px/1.75 "Geist Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-.box code { font: inherit; }
-.snippet .hljs-string { color: #a9d6a1; }
-.snippet .hljs-built_in, .snippet .hljs-keyword { color: var(--moon); }
-.snippet .hljs-comment { color: var(--soft); }
+.box .bar { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+.box .code-markdown { font-size: 13px; line-height: 1.75; }
 .box .next { padding: 0 16px 16px; font-size: 14px; color: var(--soft); }
 .setup .agents { margin-top: 0; }
 .setup .pick { font-size: 13.5px; color: var(--faint); margin-bottom: 12px; }

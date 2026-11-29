@@ -6,7 +6,7 @@ A standalone static Next.js homepage with an embedded interactive dashboard. The
 
 Import the repository as a Next.js project and set **Root Directory** to `landing`. Keep the default install and build settings. No environment variables are required for the static preview.
 
-The hero embeds the [public sample dashboard](https://somnia-dashboard-demo.vercel.app/app/sessions/) from a separate Vercel project. It uses sample data and does not save changes. Setup commands are rendered from fenced Bash with `markdown-it` and `highlight.js` at build time; the clipboard receives the original command text.
+The hero embeds the [public sample dashboard](https://somnia-dashboard-demo.vercel.app/app/sessions/) from a separate Vercel project. It uses sample data and does not save changes. Setup commands use `@sarchauhan/code-markdown` and its built-in Copy button. While embedded, the dashboard forwards vertical wheel and touch gestures to the landing page. When refreshing the separate sample deployment, append `scripts/demo-scroll.js` to its `public/app/demo-shim.js` once. The full-page demo keeps its own scrolling.
 
 ## Preview locally
 

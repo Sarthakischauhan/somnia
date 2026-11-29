@@ -1,17 +1,8 @@
-import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/core';
-import bash from 'highlight.js/lib/languages/bash';
-import { AgentLoop, AgentSetup } from './agent-ui';
-import { agents, bootstrap, repo } from './agents';
+import { AgentLoop, AgentSetup, DemoFrame } from './agent-ui';
+import { repo } from './agents';
 import Walkthrough from './walkthrough';
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-
-hljs.registerLanguage('bash', bash);
-const markdown = new MarkdownIt({ highlight: (code) => hljs.highlight(code, { language: 'bash' }).value });
-const snippets = Object.fromEntries([
-  ['bootstrap', bootstrap], ...agents.map(a => [a.id, a.install]),
-].map(([id, code]) => [id, markdown.render(`\`\`\`bash\n${code}\n\`\`\``)]));
 
 const demoUrl = 'https://somnia-dashboard-demo.vercel.app/app/sessions/';
 
@@ -47,7 +38,7 @@ export default function Page() {
 
         <div className="wrap">
           <div className="frame">
-            <iframe src={demoUrl} title="Interactive Somnia sample dashboard" sandbox="allow-scripts allow-same-origin allow-forms" allow="clipboard-write" referrerPolicy="no-referrer" />
+            <DemoFrame url={demoUrl} />
           </div>
           <p className="caption">Interactive sample workspace. Changes aren’t saved. <a href={demoUrl} target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a></p>
         </div>
@@ -61,7 +52,7 @@ export default function Page() {
         <section className="wrap section" id="setup">
           <h2>Connect an agent in a minute.</h2>
           <p>Install the CLI once, then add the plugin for each agent you use.</p>
-          <AgentSetup snippets={snippets} basePath={basePath} />
+          <AgentSetup basePath={basePath} />
         </section>
 
         <section className="wrap cta">
