@@ -44,27 +44,6 @@ export function AgentLoop({ basePath }) {
   );
 }
 
-export function DashboardPreview({ basePath, demoUrl }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="wrap glow">
-      <div className={open ? 'frame frame-live' : 'frame'}>
-        {open ? (
-          <iframe src={demoUrl} title="Interactive Somnia sample dashboard" sandbox="allow-scripts allow-same-origin allow-forms" referrerPolicy="no-referrer" />
-        ) : (
-          <img src={`${basePath}/demo/sessions.webp`} width="1280" height="800" fetchPriority="high" alt="Somnia dashboard showing session handoffs in a sample workspace" />
-        )}
-      </div>
-      <div className="caption">
-        <span>Session handoffs in a sample workspace</span>
-        {demoUrl && <button type="button" className="btn sm" aria-expanded={open} onClick={() => {
-          if (new URL(demoUrl).origin !== window.location.origin) setOpen(!open);
-        }}>{open ? 'Close live demo' : 'Try the live dashboard'}</button>}
-      </div>
-    </div>
-  );
-}
-
 export function AgentSetup({ snippets, basePath }) {
   const [id, setId] = useState(agents[0].id);
   const agent = agents.find((a) => a.id === id);

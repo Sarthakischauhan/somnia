@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js/lib/core';
 import bash from 'highlight.js/lib/languages/bash';
-import { AgentLoop, AgentSetup, DashboardPreview } from './agent-ui';
+import { AgentLoop, AgentSetup } from './agent-ui';
 import { agents, bootstrap, repo } from './agents';
 import Walkthrough from './walkthrough';
 
@@ -13,14 +13,7 @@ const snippets = Object.fromEntries([
   ['bootstrap', bootstrap], ...agents.map(a => [a.id, a.install]),
 ].map(([id, code]) => [id, markdown.render(`\`\`\`bash\n${code}\n\`\`\``)]));
 
-function getDemoUrl() {
-  const value = process.env.SOMNIA_DEMO_URL || 'https://somnia-dashboard-demo.vercel.app/app/sessions/';
-  const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new Error('SOMNIA_DEMO_URL must be an HTTPS URL without credentials');
-  }
-  return url.href;
-}
+const demoUrl = 'https://somnia-dashboard-demo.vercel.app/app/sessions/';
 
 const flows = [
   { clip: 'handoff', title: 'Pick up on any machine', detail: 'Copy the resume prompt into the next agent. Goal, next step, files and git ref come with it.', label: 'Copying the resume prompt from a session handoff' },
@@ -30,7 +23,6 @@ const flows = [
 ];
 
 export default function Page() {
-  const demoUrl = getDemoUrl();
   return (
     <>
       <header className="wrap">
@@ -53,7 +45,12 @@ export default function Page() {
           <AgentLoop basePath={basePath} />
         </section>
 
-        <DashboardPreview basePath={basePath} demoUrl={demoUrl} />
+        <div className="wrap">
+          <div className="frame">
+            <iframe src={demoUrl} title="Interactive Somnia sample dashboard" sandbox="allow-scripts allow-same-origin allow-forms" allow="clipboard-write" referrerPolicy="no-referrer" />
+          </div>
+          <p className="caption">Interactive sample workspace. Changes aren’t saved. <a href={demoUrl} target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a></p>
+        </div>
 
         <section className="wrap section" id="features">
           <h2>Built for the handoff.</h2>

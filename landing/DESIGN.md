@@ -4,10 +4,10 @@
 
 **Audience and action:** developers running coding agents. One action: Get started (the setup section).
 
-**Product preview:** a screenshot of the real dashboard in the hero, with short walkthroughs for session handoffs, memory search, conflict resolution, and dream runs.
+**Product preview:** the interactive sample dashboard embedded in the hero, with short walkthroughs for session handoffs, memory search, conflict resolution, and dream runs.
 
 **Rules carried over from the Osmo page:**
-- The product is the picture. Real UI only, at real size, cropped by its frame, never shrunk to fit. Phones get the same fixed window at 0.8 scale.
+- Show the real dashboard in a responsive frame and offer a full-page link.
 - A line or two of copy per section. No install steps or stack lists outside the setup section.
 - Nothing invented: every screen is the real dashboard; sample data is labelled once.
 
