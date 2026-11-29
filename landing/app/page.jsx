@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import HeroDemo from './hero-demo';
 import { AgentSetup, Glyph } from './agent-ui';
 import { agents, repo } from './agents';
 
@@ -17,10 +16,10 @@ function findLogos() {
 }
 
 const flows = [
-  { gif: 'handoff', gx: 192, title: 'Pick up on any machine', detail: 'Copy the resume prompt into the next agent. Goal, next step, files and git ref come with it.', alt: 'Copying the resume prompt from a session handoff' },
-  { gif: 'search', gx: 192, title: 'Search what your agents learned', detail: 'Facts, conventions, decisions and gotchas, filtered by repo, type or scope.', alt: 'Searching memories for cache, then filtering to gotchas' },
-  { gif: 'conflict', gx: 192, title: 'Contradictions come to you', detail: 'When two memories disagree, both stay until you choose.', alt: 'Resolving a conflict by keeping the new memory' },
-  { gif: 'dream', right: true, title: 'Dreams on a schedule', detail: 'Sessions consolidate into memories. Unused ones fade.', alt: 'The dreaming runs table and queueing a dream run' },
+  { clip: 'handoff', title: 'Pick up on any machine', detail: 'Copy the resume prompt into the next agent. Goal, next step, files and git ref come with it.', label: 'Copying the resume prompt from a session handoff' },
+  { clip: 'search', title: 'Search what your agents learned', detail: 'Facts, conventions, decisions and gotchas, filtered by repo, type or scope.', label: 'Searching memories for cache, then filtering to gotchas' },
+  { clip: 'conflict', title: 'Contradictions come to you', detail: 'When two memories disagree, both stay until you choose.', label: 'Resolving a conflict by keeping the new memory' },
+  { clip: 'dream', title: 'Dreams on a schedule', detail: 'Sessions consolidate into memories. Unused ones fade.', label: 'The dreaming runs table and queueing a dream run' },
 ];
 
 export default function Page() {
@@ -52,18 +51,24 @@ export default function Page() {
           </div>
         </section>
 
-        <HeroDemo />
+        <div className="wrap glow">
+          <div className="frame">
+            <img src={`${basePath}/demo/sessions.webp`} width="1280" height="800" fetchPriority="high" alt="Somnia dashboard showing session handoffs in a sample workspace" />
+          </div>
+          <p className="caption">Session handoffs in a sample workspace</p>
+        </div>
 
         <section className="wrap section" id="features">
           <h2>Built for the handoff.</h2>
-          <p>Recorded in the same dashboard you just used.</p>
+          <p>Watch four short walkthroughs recorded in the Somnia dashboard.</p>
           <div className="grid">
             {flows.map((f) => (
-              <article className="card" key={f.gif}>
+              <article className="card" key={f.clip}>
                 <div className="txt"><h3>{f.title}</h3><p>{f.detail}</p></div>
-                <div className={f.right ? 'gif right' : 'gif'} style={f.gx ? { '--gx': `${f.gx}px` } : undefined}>
-                  <img src={`${basePath}/gifs/${f.gif}.gif`} width="960" height="540" alt={f.alt} loading="lazy" />
-                </div>
+                <video controls playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
+                  <source src={`${basePath}/demo/${f.clip}.mp4`} type="video/mp4" />
+                  <a href={`${basePath}/demo/${f.clip}.mp4`}>Download the walkthrough</a>
+                </video>
               </article>
             ))}
           </div>
