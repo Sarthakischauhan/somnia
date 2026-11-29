@@ -6,50 +6,46 @@ export default function Walkthrough({ flows, basePath }) {
   const [active, setActive] = useState(0);
   const stage = useRef(null);
   const chapters = useRef(null);
-  const videos = useRef(null);
-  const visible = useRef(false);
-  const current = useRef(0);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const player = stage.current;
-    const clips = Array.from(videos.current.querySelectorAll('video'));
+    const clips = Array.from(player.querySelectorAll('video'));
     const steps = Array.from(chapters.current.children);
     let frame = 0;
-    let playbackFrame = 0;
+    let current = 0;
+    let playing = null;
 
     function update() {
       frame = 0;
       const { top, bottom, height } = player.getBoundingClientRect();
       const viewport = window.innerHeight;
       const inView = Math.min(bottom, viewport) - Math.max(top, 0) >= height * 0.6;
-      const readingLine = viewport * 0.62;
+      const readingLine = viewport * 0.58;
+      const distances = steps.map(step => step.getBoundingClientRect().top - readingLine);
       let next = 0;
-      for (let i = 1; i < steps.length; i++) {
-        if (steps[i].getBoundingClientRect().top <= readingLine) next = i;
-      }
-      if (next !== current.current || !inView || document.hidden) clips[current.current].pause();
-      if (next !== current.current) {
-        current.current = next;
+      distances.forEach((distance, i) => {
+        if (Math.abs(distance) < Math.abs(distances[next])) next = i;
+      });
+      distances.forEach((distance, i) => {
+        const progress = Math.max(-1, Math.min(1, distance / (viewport * 0.52)));
+        steps[i].style.setProperty('--chapter-opacity', 1 - Math.abs(progress) * 0.58);
+        steps[i].style.setProperty('--chapter-offset', `${progress * 26}px`);
+      });
+      if (next !== current) {
+        current = next;
         setActive(next);
       }
-      visible.current = inView && !document.hidden;
-      play();
-    }
 
-    // Play only on entering the stage or changing chapters, not on every scroll tick.
-    let played = null;
-    function play() {
-      const next = visible.current && !motion.matches ? current.current : null;
-      if (next === played) return;
-      cancelAnimationFrame(playbackFrame);
-      if (played !== null) clips[played].pause();
-      played = next;
-      if (next !== null) {
-        playbackFrame = requestAnimationFrame(() => {
-          clips[next].muted = true;
-          clips[next].play().catch(() => {}); // Native controls are available if autoplay is blocked.
-        });
+      const target = inView && !document.hidden && !motion.matches ? next : null;
+      if (target === playing) return;
+      if (playing !== null) clips[playing].pause();
+      playing = target;
+      if (playing !== null) {
+        const clip = clips[playing];
+        clip.muted = true;
+        if (clip.ended) clip.currentTime = 0;
+        clip.play().catch(() => {}); // Keep the poster if the browser blocks playback.
       }
     }
 
@@ -58,7 +54,7 @@ export default function Walkthrough({ flows, basePath }) {
     }
 
     function visibilityChanged() {
-      if (document.hidden) clips[current.current].pause();
+      cancelAnimationFrame(frame);
       update();
     }
 
@@ -69,7 +65,6 @@ export default function Walkthrough({ flows, basePath }) {
     schedule();
     return () => {
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(playbackFrame);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       document.removeEventListener('visibilitychange', visibilityChanged);
@@ -81,28 +76,18 @@ export default function Walkthrough({ flows, basePath }) {
   return (
     <div className="walkthrough">
       <div className="walk-stage" ref={stage}>
-        <div className="walk-player" ref={videos}>
+        <div className="walk-player">
           {flows.map((f, i) => (
-            <video key={f.clip} hidden={i !== active} controls muted playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
+            <video key={f.clip} data-active={i === active} aria-hidden={i !== active} muted playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
               <source src={`${basePath}/demo/${f.clip}.mp4`} type="video/mp4" />
-              <a href={`${basePath}/demo/${f.clip}.mp4`}>Download the walkthrough</a>
             </video>
           ))}
         </div>
-        <nav className="walk-nav" aria-label="Walkthrough chapters">
-          {flows.map((f, i) => (
-            <a key={f.clip} href={`#walk-${f.clip}`} aria-current={i === active ? 'step' : undefined} aria-label={f.title}>
-              {String(i + 1).padStart(2, '0')}
-            </a>
-          ))}
-        </nav>
       </div>
       <div className="walk-chapters" ref={chapters}>
-        {flows.map((f, i) => (
-          <article key={f.clip} id={`walk-${f.clip}`} className="walk-chapter" data-active={i === active}>
-            <span aria-hidden="true">{String(i + 1).padStart(2, '0')} / 04</span>
-            <h3>{f.title}</h3>
-            <p>{f.detail}</p>
+        {flows.map(f => (
+          <article key={f.clip} className="walk-chapter">
+            <div className="walk-copy"><h3>{f.title}</h3><p>{f.detail}</p></div>
           </article>
         ))}
       </div>

@@ -1,6 +1,6 @@
 # Somnia landing site
 
-A standalone static Next.js homepage. The product preview is a WebP screenshot of a sample workspace, and the scroll-linked walkthroughs are short MP4s that load only when played. Visitors with reduced motion enabled can play them manually. The deployment does not include the dashboard app or require the Somnia API, worker, or database.
+A standalone static Next.js homepage. The product preview is a WebP screenshot of a sample workspace, and the scroll-linked walkthroughs are short MP4s that load only when played. Visitors with reduced motion enabled see still previews instead. The deployment does not include the dashboard app or require the Somnia API, worker, or database.
 
 ## Deploy on Vercel
 

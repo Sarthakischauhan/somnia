@@ -15,6 +15,6 @@
 - Colour: night. `#08090a` page, `#0f1011` panels, `#f7f8f8` type, `#8a8f98` secondary, hairlines at 8% and 14% white. One accent, a cool moonlight `#c9d2ff`, only as the frame's top-edge glow and focus rings.
 - Type: Geist and Geist Mono, the dashboard's own faces, so the page and the product read as one system. Headlines 600 weight with tight tracking.
 - Radius: 8px buttons, 10–14px cards and frames.
-- Motion: the walkthrough player stays pinned as chapters scroll past. Only the active clip plays, muted, while the player is on screen. With reduced motion, clips play only on request.
+- Motion: chapter text fades and shifts with scroll while the pinned videos crossfade. Only the active clip plays, muted, while on screen. Reduced motion shows still previews without transitions.
 
 **Logo:** a crescent (the agent asleep) holding three linked points (memories) that grow as they settle in.
