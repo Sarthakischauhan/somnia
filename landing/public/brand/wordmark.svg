@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 64" fill="none">
+  <!-- Somnia wordmark: mark + name -->
+  <g>
+  <defs>
+    <mask id="somnia-crescent">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="40" cy="24" r="19" fill="#000"/>
+    </mask>
+  </defs>
+  <circle cx="30" cy="34" r="24" fill="currentColor" mask="url(#somnia-crescent)"/>
+  <path d="M35.5 30.5 46 21 52 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="52" cy="9.5" r="2.3" fill="currentColor"/>
+  <circle cx="46" cy="21" r="3.2" fill="currentColor"/>
+  <circle cx="35.5" cy="30.5" r="4.6" fill="currentColor"/>
+  </g>
+  <text x="74" y="44" fill="currentColor" font-family="Geist, ui-sans-serif, system-ui, sans-serif" font-size="38" font-weight="600" letter-spacing="-1.2">somnia</text>
+</svg>
