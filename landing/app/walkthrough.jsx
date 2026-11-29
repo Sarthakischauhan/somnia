@@ -9,6 +9,7 @@ export default function Walkthrough({ flows, basePath }) {
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stacked = window.matchMedia('(max-width: 900px)');
     const player = stage.current;
     const clips = Array.from(player.querySelectorAll('video'));
     const steps = Array.from(chapters.current.children);
@@ -18,11 +19,15 @@ export default function Walkthrough({ flows, basePath }) {
 
     function update() {
       frame = 0;
+      if (stacked.matches) {
+        if (playing !== null) clips[playing].pause();
+        playing = null;
+        return;
+      }
       const { top, bottom, height } = player.getBoundingClientRect();
       const viewport = window.innerHeight;
       const inView = Math.min(bottom, viewport) - Math.max(top, 0) >= height * 0.6;
-      const stacked = window.matchMedia('(max-width: 900px)').matches;
-      const readingLine = stacked ? height + (viewport - height) * 0.35 : viewport * 0.12 + height * 0.5;
+      const readingLine = viewport * 0.12 + height * 0.5;
       const distances = steps.map(step => step.getBoundingClientRect().top - readingLine);
       let next = 0;
       distances.forEach((distance, i) => {
@@ -89,6 +94,9 @@ export default function Walkthrough({ flows, basePath }) {
         {flows.map(f => (
           <article key={f.clip} className="walk-chapter">
             <div className="walk-copy"><h3>{f.title}</h3><p>{f.detail}</p></div>
+            <video className="walk-inline" controls muted playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
+              <source src={`${basePath}/demo/${f.clip}.mp4`} type="video/mp4" />
+            </video>
           </article>
         ))}
       </div>
