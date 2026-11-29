@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AgentSetup, Glyph } from './agent-ui';
 import { agents, repo } from './agents';
+import Walkthrough from './walkthrough';
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -60,18 +61,8 @@ export default function Page() {
 
         <section className="wrap section" id="features">
           <h2>Built for the handoff.</h2>
-          <p>Watch four short walkthroughs recorded in the Somnia dashboard.</p>
-          <div className="grid">
-            {flows.map((f) => (
-              <article className="card" key={f.clip}>
-                <div className="txt"><h3>{f.title}</h3><p>{f.detail}</p></div>
-                <video controls playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
-                  <source src={`${basePath}/demo/${f.clip}.mp4`} type="video/mp4" />
-                  <a href={`${basePath}/demo/${f.clip}.mp4`}>Download the walkthrough</a>
-                </video>
-              </article>
-            ))}
-          </div>
+          <p>Scroll through four short walkthroughs recorded in the Somnia dashboard.</p>
+          <Walkthrough flows={flows} basePath={basePath} />
         </section>
 
         <section className="wrap section" id="setup">
