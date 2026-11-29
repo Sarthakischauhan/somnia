@@ -31,7 +31,7 @@ function Box({ label, code, next }) {
   return (
     <div className="box">
       <div className="bar">{label}</div>
-      <CodeMarkdown language="bash" theme={codeTheme} style={{ borderRadius: 0 }} font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
+      <CodeMarkdown language="bash" showLineNumbers theme={codeTheme} style={{ borderRadius: 0 }} font={'"Geist Mono", monospace'}>{code}</CodeMarkdown>
       {next && <p className="next">{next}</p>}
     </div>
   );

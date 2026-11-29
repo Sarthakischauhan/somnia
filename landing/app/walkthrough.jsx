@@ -9,20 +9,48 @@ export default function Walkthrough({ flows, basePath }) {
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stacked = window.matchMedia('(max-width: 900px)');
     const player = stage.current;
     const clips = Array.from(player.querySelectorAll('video'));
     const steps = Array.from(chapters.current.children);
+    const inlineClips = steps.map(step => step.querySelector('.walk-inline'));
     let frame = 0;
     let current = 0;
     let playing = null;
 
+    function playVisible(clip) {
+      const target = !document.hidden && !motion.matches ? clip : null;
+      if (target === playing) return;
+      playing?.pause();
+      playing = target;
+      if (target) {
+        target.muted = true;
+        if (target.ended) target.currentTime = 0;
+        target.play().catch(() => {}); // Keep the poster if the browser blocks playback.
+      }
+    }
+
     function update() {
       frame = 0;
+      if (stacked.matches) {
+        let target = null;
+        let bestVisibility = 0;
+        for (const clip of inlineClips) {
+          const { top, bottom, height } = clip.getBoundingClientRect();
+          const visible = Math.min(bottom, window.innerHeight) - Math.max(top, 0);
+          const fraction = visible / Math.min(height, window.innerHeight);
+          if (fraction >= 0.6 && fraction > bestVisibility) {
+            bestVisibility = fraction;
+            target = clip;
+          }
+        }
+        playVisible(target);
+        return;
+      }
       const { top, bottom, height } = player.getBoundingClientRect();
       const viewport = window.innerHeight;
       const inView = Math.min(bottom, viewport) - Math.max(top, 0) >= height * 0.6;
-      const stacked = window.matchMedia('(max-width: 900px)').matches;
-      const readingLine = stacked ? height + (viewport - height) * 0.35 : viewport * 0.12 + height * 0.5;
+      const readingLine = viewport * 0.12 + height * 0.5;
       const distances = steps.map(step => step.getBoundingClientRect().top - readingLine);
       let next = 0;
       distances.forEach((distance, i) => {
@@ -38,16 +66,7 @@ export default function Walkthrough({ flows, basePath }) {
         setActive(next);
       }
 
-      const target = inView && distances[next] <= 0 && !document.hidden && !motion.matches ? next : null;
-      if (target === playing) return;
-      if (playing !== null) clips[playing].pause();
-      playing = target;
-      if (playing !== null) {
-        const clip = clips[playing];
-        clip.muted = true;
-        if (clip.ended) clip.currentTime = 0;
-        clip.play().catch(() => {}); // Keep the poster if the browser blocks playback.
-      }
+      playVisible(inView && distances[next] <= 0 ? clips[next] : null);
     }
 
     function schedule() {
@@ -70,7 +89,7 @@ export default function Walkthrough({ flows, basePath }) {
       window.removeEventListener('resize', schedule);
       document.removeEventListener('visibilitychange', visibilityChanged);
       motion.removeEventListener('change', schedule);
-      clips.forEach(clip => clip.pause());
+      playing?.pause();
     };
   }, []);
 
@@ -89,6 +108,9 @@ export default function Walkthrough({ flows, basePath }) {
         {flows.map(f => (
           <article key={f.clip} className="walk-chapter">
             <div className="walk-copy"><h3>{f.title}</h3><p>{f.detail}</p></div>
+            <video className="walk-inline" muted playsInline preload="none" poster={`${basePath}/demo/${f.clip}.webp`} width="960" height="540" aria-label={f.label}>
+              <source src={`${basePath}/demo/${f.clip}.mp4`} type="video/mp4" />
+            </video>
           </article>
         ))}
       </div>
