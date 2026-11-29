@@ -4,7 +4,9 @@ A standalone static Next.js homepage. The product preview is a WebP screenshot o
 
 ## Deploy on Vercel
 
-Import the repository as a Next.js project and set **Root Directory** to `landing`. Keep the default install and build settings. No environment variables are required.
+Import the repository as a Next.js project and set **Root Directory** to `landing`. Keep the default install and build settings. No environment variables are required for the static preview.
+
+To enable **Try the live dashboard**, set `SOMNIA_DEMO_URL` at build time to an HTTPS URL on a separate origin. Use a dedicated public demo seeded with sample data, not a production or sign-in dashboard. Configure its `Content-Security-Policy: frame-ancestors` to allow the landing site and ensure no `X-Frame-Options` header blocks it. The landing page loads the iframe only after the visitor opts in.
 
 ## Preview locally
 

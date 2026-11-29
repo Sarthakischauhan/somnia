@@ -1,12 +1,16 @@
 {
   "name": "@somnia/landing",
   "private": true,
-  "engines": { "node": ">=20.9.0" },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build"
   },
   "dependencies": {
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
     "next": "16.4.6",
     "react": "19.2.9",
     "react-dom": "19.2.9"
