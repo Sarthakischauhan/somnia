@@ -80,10 +80,13 @@ class LearningPage(BaseModel):
 
 
 class LearningPatch(BaseModel):
-    """Edits to one learning: wording, section (pins it) or retired (retire or restore)."""
+    """Edits to one learning: wording, section (pins it unless section_pinned is false),
+    section_pinned (false hands the section back to the profile rebuild) or retired
+    (retire or restore)."""
 
     content: str | None = Field(default=None, min_length=1)
     section: ProfileSection | None = None
+    section_pinned: bool | None = None
     retired: bool | None = None
 
 
@@ -153,7 +156,8 @@ def patch_learning(
         "update public.project_profile_entries set"
         " content = coalesce(%(content)s, content),"
         " section = coalesce(%(section)s, section),"
-        " section_pinned = section_pinned or %(section)s::text is not null,"
+        " section_pinned = coalesce(%(pinned)s::boolean,"
+        "   section_pinned or %(section)s::text is not null),"
         " user_retired = coalesce(%(retired)s, user_retired),"
         " retired_at = case when %(retired)s::boolean is null then retired_at"
         "   when %(retired)s then coalesce(retired_at, now()) else null end,"
@@ -161,6 +165,7 @@ def patch_learning(
         {
             "content": patch.content,
             "section": patch.section,
+            "pinned": patch.section_pinned,
             "retired": patch.retired,
             "id": entry_id,
         },

@@ -107,6 +107,40 @@ def test_pinned_section_and_memory_edit_survive_rebuild(
 
 
 @pytest.mark.usefixtures("profile")
+def test_pinned_section_can_be_unpinned(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    entry = _by_content(_learnings(client, device, repo="acme/api"), "every module is mypy strict")
+    path = f"/v1/project-learnings/{entry['id']}"
+
+    def pinned() -> tuple[str, bool]:
+        items = _learnings(client, device, repo="acme/api", include_retired=True)
+        body = next(item for item in items if item["id"] == entry["id"])
+        return body["section"], body["section_pinned"]
+
+    moved = client.patch(path, headers=device.headers, json={"section": "pitfalls"})
+    assert (moved.json()["section"], moved.json()["section_pinned"]) == ("pitfalls", True)
+    # A later patch that does not mention the pin leaves it pinned.
+    kept = client.patch(path, headers=device.headers, json={"content": entry["content"]})
+    assert kept.json()["section_pinned"] is True
+
+    unpinned = client.patch(path, headers=device.headers, json={"section_pinned": False})
+    assert unpinned.status_code == 200, unpinned.text
+    assert pinned() == ("pitfalls", False)
+    client.patch(
+        f"/v1/memories/{entry['source_memory_id']}",
+        headers=device.headers,
+        json={"confidence": 0.95},
+    )
+    _rebuild(service_conn, device)
+    # Unpinned, the rebuild classifies the section again (a convention goes to conventions).
+    assert pinned() == ("conventions", False)
+
+    repinned = client.patch(path, headers=device.headers, json={"section_pinned": True})
+    assert repinned.json()["section_pinned"] is True
+
+
+@pytest.mark.usefixtures("profile")
 def test_retired_learning_stays_retired_and_keeps_its_memory(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:

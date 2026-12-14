@@ -845,7 +845,9 @@ export interface components {
         };
         /**
          * LearningPatch
-         * @description Edits to one learning: wording, section (pins it) or retired (retire or restore).
+         * @description Edits to one learning: wording, section (pins it unless section_pinned is false),
+         *     section_pinned (false hands the section back to the profile rebuild) or retired
+         *     (retire or restore).
          */
         LearningPatch: {
             /** Content */
@@ -854,6 +856,8 @@ export interface components {
             retired?: boolean | null;
             /** Section */
             section?: ("stack" | "conventions" | "architecture" | "decisions" | "open_work" | "pitfalls") | null;
+            /** Section Pinned */
+            section_pinned?: boolean | null;
         };
         /**
          * LearningRecord

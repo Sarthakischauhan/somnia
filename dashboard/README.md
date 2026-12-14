@@ -65,7 +65,7 @@ hard-deleted: delete means archive (memories) or retire (learnings).
 | `POST /v1/memories/merge` | `{keep_id, merge_ids, content?}` | kept memory. Merged rows are superseded by it; it takes their sessions, use counts and the highest confidence. `404` if a row is missing or no longer active. `422` if `keep_id` is listed or the memories differ in scope, repo or branch (a global keeper may absorb any). Open conflicts on a merged row are closed or redirected to the keeper. |
 | `GET /v1/memories/{id}/similar` | `limit` | `[{memory, similarity}]` active memories in the same scope, most similar first |
 | `GET /v1/project-learnings` | `repo`, `section`, `q`, `include_retired`, `limit`, `offset`, `sort`, `order` | `{items: Learning[], total, sections: {section: count}}` |
-| `PATCH /v1/project-learnings/{id}` | `{content?, section?, retired?: bool}` | learning. Wording is saved on its source memory; a chosen section and a retirement survive profile rebuilds. |
+| `PATCH /v1/project-learnings/{id}` | `{content?, section?, retired?: bool, section_pinned?: bool}` | learning. Wording is saved on its source memory; a chosen section and a retirement survive profile rebuilds. `section_pinned: false` unpins the section, so the next rebuild classifies it again. |
 | `DELETE /v1/project-learnings/{id}` | | retired learning |
 | `POST /v1/project-learnings/merge` | `{keep_id, merge_ids}` | kept learning (same repo). Memory-backed duplicates are merged as memories; others are retired. `409` (nothing changes) if a memory behind one was archived or merged since it was listed. |
 | `GET /v1/repos` | | `[{repo, branch}]` for filters |
