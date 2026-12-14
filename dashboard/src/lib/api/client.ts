@@ -16,10 +16,14 @@ export type {
   Device,
   DreamRun,
   DreamSchedule,
+  Learning,
+  LearningPage,
+  LearningSort,
   Memory,
   MemoryDetail,
   MemoryPage,
   MemoryScope,
+  MemorySort,
   MemoryType,
   ProfileEntry,
   ProfileSection,
@@ -27,9 +31,11 @@ export type {
   RepoBranch,
   Resolution,
   Schemas,
+  SimilarMemory,
+  SortOrder,
   TaskQueue,
 } from "./types";
-export { MEMORY_SCOPES, MEMORY_TYPES, PROFILE_SECTIONS } from "./types";
+export { LEARNING_SORTS, MEMORY_SCOPES, MEMORY_SORTS, MEMORY_TYPES, PROFILE_SECTIONS } from "./types";
 
 /** A fresh server-only client, scoped to a verified dashboard user. */
 export async function somnia() {

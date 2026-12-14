@@ -1,27 +1,20 @@
-import Link from "next/link";
-
-import { MemoryStatusBadge } from "@/components/memory-badges";
+import { Pager, type SortState } from "@/components/data-table/sort-header";
+import { MemoryTable } from "@/components/memories/memory-table";
 import { ANY_FILTER, MemoryFilters, type MemoryFilterValues } from "@/components/memory-filters";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   MEMORY_SCOPES,
+  MEMORY_SORTS,
   MEMORY_TYPES,
   type MemoryScope,
+  type MemorySort,
   type MemoryType,
   somnia,
   unwrap,
 } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 100;
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -41,6 +34,10 @@ function asScope(value: string | undefined): MemoryScope | undefined {
   return MEMORY_SCOPES.find((s) => s === value);
 }
 
+function asSort(value: string | undefined): MemorySort {
+  return MEMORY_SORTS.find((s) => s === value) ?? "updated_at";
+}
+
 export default async function MemoriesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const values: MemoryFilterValues = {
@@ -52,6 +49,11 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
     include_superseded: first(params.include_superseded) === "true",
     include_archived: first(params.include_archived) === "true",
   };
+  const sort = asSort(first(params.sort));
+  const order = first(params.order) === "asc" ? "asc" : "desc";
+  values.sort = sort;
+  values.order = order;
+  const offset = Math.max(Number(first(params.offset)) || 0, 0);
   const api = await somnia();
   const overview = await api
     .GET("/v1/memories/overview", {
@@ -64,13 +66,21 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
           scope: asScope(values.scope),
           include_superseded: values.include_superseded,
           include_archived: values.include_archived,
-          limit: 100,
+          limit: PAGE_SIZE,
+          offset,
+          sort,
+          order,
         },
       },
     })
     .then(unwrap);
   const page = overview.memories;
-  const repos = overview.repos;
+  const current: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    const single = first(value);
+    if (single && key !== "offset") current[key] = single;
+  }
+  const state: SortState = { path: "/memories", params: current, sort, order };
 
   return (
     <div className="space-y-6">
@@ -78,51 +88,9 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
         <h1 className="text-2xl font-semibold">Memories</h1>
         <p className="text-sm text-muted-foreground">{page.total} matching memories</p>
       </div>
-      <MemoryFilters values={values} repos={repos} />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[45%]">Content</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Scope</TableHead>
-            <TableHead>Repo / branch</TableHead>
-            <TableHead className="text-right">Confidence</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Updated</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {page.items.map((memory) => (
-            <TableRow key={memory.id}>
-              <TableCell className="whitespace-normal">
-                <Link href={`/memories/${memory.id}`} className="hover:underline">
-                  {memory.content}
-                </Link>
-              </TableCell>
-              <TableCell>
-                <Badge variant="outline">{memory.type}</Badge>
-              </TableCell>
-              <TableCell>{memory.scope}</TableCell>
-              <TableCell className="text-muted-foreground">
-                {memory.repo ?? "—"}
-                {memory.branch ? ` @ ${memory.branch}` : ""}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">{memory.confidence.toFixed(2)}</TableCell>
-              <TableCell>
-                <MemoryStatusBadge memory={memory} />
-              </TableCell>
-              <TableCell className="text-muted-foreground">{formatDateTime(memory.updated_at)}</TableCell>
-            </TableRow>
-          ))}
-          {page.items.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No memories match these filters.
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+      <MemoryFilters values={values} repos={overview.repos} />
+      <MemoryTable items={page.items} sort={state} />
+      <Pager state={state} offset={offset} limit={PAGE_SIZE} total={page.total} />
     </div>
   );
 }

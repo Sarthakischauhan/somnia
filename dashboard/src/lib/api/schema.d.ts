@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/memories/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Merge Memories */
+        post: operations["post_merge_memories_v1_memories_merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/memories/overview": {
         parameters: {
             query?: never;
@@ -204,11 +221,87 @@ export interface paths {
         get: operations["get_memory_detail_v1_memories__memory_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Memory
+         * @description Soft delete: memories are archived (archived_at), never removed.
+         */
+        delete: operations["delete_memory_v1_memories__memory_id__delete"];
         options?: never;
         head?: never;
         /** Patch Memory Route */
         patch: operations["patch_memory_route_v1_memories__memory_id__patch"];
+        trace?: never;
+    };
+    "/v1/memories/{memory_id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Similar Memories */
+        get: operations["get_similar_memories_v1_memories__memory_id__similar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-learnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Learnings */
+        get: operations["get_project_learnings_v1_project_learnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-learnings/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Merge Learnings */
+        post: operations["post_merge_learnings_v1_project_learnings_merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-learnings/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Project Learning
+         * @description Retires the entry; a memory-backed entry's memory stays active.
+         */
+        delete: operations["delete_project_learning_v1_project_learnings__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Project Learning */
+        patch: operations["patch_project_learning_v1_project_learnings__entry_id__patch"];
         trace?: never;
     };
     "/v1/project-profile": {
@@ -551,6 +644,8 @@ export interface components {
             id: string;
             /** Recency */
             recency: number;
+            /** Relevance */
+            relevance: number;
             /** Scope */
             scope: ("global" | "repo" | "branch") | null;
             /** Score */
@@ -725,6 +820,79 @@ export interface components {
             duplicates: number;
         };
         JsonValue: unknown;
+        /** LearningMerge */
+        LearningMerge: {
+            /**
+             * Keep Id
+             * Format: uuid
+             */
+            keep_id: string;
+            /** Merge Ids */
+            merge_ids: string[];
+        };
+        /** LearningPage */
+        LearningPage: {
+            /** Items */
+            items: components["schemas"]["LearningRecord"][];
+            /** Sections */
+            sections: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+        };
+        /** LearningPatch */
+        LearningPatch: {
+            /** Content */
+            content?: string | null;
+            /** Retired */
+            retired?: boolean | null;
+            /** Section */
+            section?: ("stack" | "conventions" | "architecture" | "decisions" | "open_work" | "pitfalls") | null;
+        };
+        /** LearningRecord */
+        LearningRecord: {
+            /** Confidence */
+            confidence: number;
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Repo */
+            repo: string;
+            /** Retired At */
+            retired_at: string | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "stack" | "conventions" | "architecture" | "decisions" | "open_work" | "pitfalls";
+            /** Section Pinned */
+            section_pinned: boolean;
+            /** Source Branch */
+            source_branch: string | null;
+            /** Source Checkpoint Id */
+            source_checkpoint_id: string | null;
+            /** Source Memory Id */
+            source_memory_id: string | null;
+            /** Source Session Ids */
+            source_session_ids: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Retired */
+            user_retired: boolean;
+        };
         /** MemoryDetail */
         MemoryDetail: {
             memory: components["schemas"]["MemoryRecord"];
@@ -734,6 +902,18 @@ export interface components {
             superseded_by_chain: components["schemas"]["MemoryRecord"][];
             /** Supersedes */
             supersedes: components["schemas"]["MemoryRecord"][];
+        };
+        /** MemoryMerge */
+        MemoryMerge: {
+            /** Content */
+            content?: string | null;
+            /**
+             * Keep Id
+             * Format: uuid
+             */
+            keep_id: string;
+            /** Merge Ids */
+            merge_ids: string[];
         };
         /** MemoryOverview */
         MemoryOverview: {
@@ -754,6 +934,10 @@ export interface components {
             archived?: boolean | null;
             /** Confidence */
             confidence?: number | null;
+            /** Content */
+            content?: string | null;
+            /** Type */
+            type?: ("fact" | "decision" | "convention" | "gotcha" | "todo") | null;
         };
         /** MemoryRecord */
         MemoryRecord: {
@@ -961,6 +1145,12 @@ export interface components {
             session: components["schemas"]["SessionRecord"];
             /** Unprocessed Events */
             unprocessed_events: number;
+        };
+        /** SimilarMemory */
+        SimilarMemory: {
+            memory: components["schemas"]["MemoryRecord"];
+            /** Similarity */
+            similarity: number;
         };
         /** TaskCompletion */
         TaskCompletion: {
@@ -1537,6 +1727,8 @@ export interface operations {
                 include_archived?: boolean;
                 limit?: number;
                 offset?: number;
+                sort?: "updated_at" | "created_at" | "last_used_at" | "confidence" | "use_count" | "type" | "scope";
+                order?: "asc" | "desc";
             };
             header?: {
                 authorization?: string | null;
@@ -1566,6 +1758,41 @@ export interface operations {
             };
         };
     };
+    post_merge_memories_v1_memories_merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryMerge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_memory_overview_v1_memories_overview_get: {
         parameters: {
             query?: {
@@ -1578,6 +1805,8 @@ export interface operations {
                 include_archived?: boolean;
                 limit?: number;
                 offset?: number;
+                sort?: "updated_at" | "created_at" | "last_used_at" | "confidence" | "use_count" | "type" | "scope";
+                order?: "asc" | "desc";
             };
             header?: {
                 authorization?: string | null;
@@ -1640,6 +1869,39 @@ export interface operations {
             };
         };
     };
+    delete_memory_v1_memories__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_memory_route_v1_memories__memory_id__patch: {
         parameters: {
             query?: never;
@@ -1664,6 +1926,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_similar_memories_v1_memories__memory_id__similar_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarMemory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_learnings_v1_project_learnings_get: {
+        parameters: {
+            query?: {
+                repo?: string | null;
+                section?: ("stack" | "conventions" | "architecture" | "decisions" | "open_work" | "pitfalls") | null;
+                q?: string | null;
+                include_retired?: boolean;
+                limit?: number;
+                offset?: number;
+                sort?: "updated_at" | "created_at" | "confidence" | "section" | "repo";
+                order?: "asc" | "desc";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_merge_learnings_v1_project_learnings_merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningMerge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_learning_v1_project_learnings__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_project_learning_v1_project_learnings__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningRecord"];
                 };
             };
             /** @description Validation Error */

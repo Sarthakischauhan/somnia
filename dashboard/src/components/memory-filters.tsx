@@ -16,6 +16,8 @@ import { MEMORY_SCOPES, MEMORY_TYPES, type RepoBranch } from "@/lib/api/types";
 
 export interface MemoryFilterValues {
   q?: string;
+  sort?: string;
+  order?: string;
   repo?: string;
   branch?: string;
   type?: string;
@@ -26,7 +28,7 @@ export interface MemoryFilterValues {
 
 export const ANY_FILTER = "__any__";
 
-function FilterSelect(props: {
+export function FilterSelect(props: {
   label: string;
   value: string | undefined;
   options: readonly string[];
