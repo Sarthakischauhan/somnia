@@ -1,0 +1,741 @@
+{
+  "description": "Fixed retrieval eval for /v1/context. Memories share a `fact` key when they say the same thing (near-duplicates); a query's relevant set is a list of fact keys. Every query runs as the same user against repo acme/api, branch main. Memories in acme/web and on branch feature-x are out of scope and must never be returned.",
+  "now": "2026-10-15T12:00:00+00:00",
+  "repo": "acme/api",
+  "branch": "main",
+  "memories": [
+    {
+      "key": "m01",
+      "fact": "f01",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Run the test suite with uv run pytest -m \"db or not db\"; DB tests need SOMNIA_TEST_DATABASE_URL.",
+      "confidence": 0.8,
+      "age_days": 120
+    },
+    {
+      "key": "m02",
+      "fact": "f01",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Run the test suite with uv run pytest -m \"db or not db\" and set SOMNIA_TEST_DATABASE_URL first.",
+      "confidence": 0.6,
+      "age_days": 3
+    },
+    {
+      "key": "m03",
+      "fact": "f03",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Format and lint with ruff format and ruff check before committing.",
+      "confidence": 0.7,
+      "age_days": 60
+    },
+    {
+      "key": "m04",
+      "fact": "f04",
+      "type": "decision",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "We chose psycopg 3 with a connection pool over SQLAlchemy to keep queries explicit.",
+      "confidence": 0.9,
+      "age_days": 150
+    },
+    {
+      "key": "m05",
+      "fact": "f05",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Vector operators live in the extensions schema; set search_path = public, extensions or queries fail.",
+      "confidence": 0.85,
+      "age_days": 170
+    },
+    {
+      "key": "m06",
+      "fact": "f06",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Alembic is not used: migrations are plain SQL files applied in order from supabase/migrations.",
+      "confidence": 0.8,
+      "age_days": 140
+    },
+    {
+      "key": "m07",
+      "fact": "f07",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Never edit a merged migration; add a new timestamped migration file instead.",
+      "confidence": 0.9,
+      "age_days": 130
+    },
+    {
+      "key": "m08",
+      "fact": "f08",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "The API connects as the somnia_api role and every request runs as authenticated under RLS.",
+      "confidence": 0.8,
+      "age_days": 100
+    },
+    {
+      "key": "m09",
+      "fact": "f09",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Running tests resets the somnia_api password cluster-wide; rerun supabase/seed.sql afterwards.",
+      "confidence": 0.7,
+      "age_days": 90
+    },
+    {
+      "key": "m10",
+      "fact": "f10",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Embeddings are 1536-dimensional, matching text-embedding-3-small.",
+      "confidence": 0.75,
+      "age_days": 110
+    },
+    {
+      "key": "m11",
+      "fact": "f11",
+      "type": "todo",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Add pagination to the conflicts endpoint.",
+      "confidence": 0.5,
+      "age_days": 10
+    },
+    {
+      "key": "m12",
+      "fact": "f12",
+      "type": "decision",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Memories are never hard-deleted; archive or supersede them instead.",
+      "confidence": 0.9,
+      "age_days": 160
+    },
+    {
+      "key": "m13",
+      "fact": "f13",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Count tokens with tiktoken via somnia.memory.tokenizer, never with a character estimate.",
+      "confidence": 0.8,
+      "age_days": 80
+    },
+    {
+      "key": "m14",
+      "fact": "f14",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "The worker drains events with FOR UPDATE SKIP LOCKED so several workers can run.",
+      "confidence": 0.7,
+      "age_days": 70
+    },
+    {
+      "key": "m15",
+      "fact": "f15",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "The dashboard build needs network access for next/font Google Fonts on a clean build.",
+      "confidence": 0.6,
+      "age_days": 50
+    },
+    {
+      "key": "m16",
+      "fact": "f16",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Device tokens start with smn_ and only their sha256 hash is stored.",
+      "confidence": 0.8,
+      "age_days": 95
+    },
+    {
+      "key": "m17",
+      "fact": "f17",
+      "type": "decision",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Deploy the API and worker on Render; the dashboard deploys from dashboard/ on Vercel.",
+      "confidence": 0.7,
+      "age_days": 40
+    },
+    {
+      "key": "m18",
+      "fact": "f18",
+      "type": "todo",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Write a backfill script for profile entries created before cursor ids.",
+      "confidence": 0.4,
+      "age_days": 25
+    },
+    {
+      "key": "m19",
+      "fact": "f19",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Use Pydantic models at API boundaries instead of loose dicts.",
+      "confidence": 0.8,
+      "age_days": 115
+    },
+    {
+      "key": "m20",
+      "fact": "f19",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Use Pydantic models at every API boundary instead of loose dicts.",
+      "confidence": 0.55,
+      "age_days": 2
+    },
+    {
+      "key": "m21",
+      "fact": "f21",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Chunks of undreamt events are only searchable on the branch they came from.",
+      "confidence": 0.6,
+      "age_days": 30
+    },
+    {
+      "key": "m22",
+      "fact": "f22",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Dreams are debounced: at most one pending dream per user and repo.",
+      "confidence": 0.7,
+      "age_days": 65
+    },
+    {
+      "key": "m23",
+      "fact": "f23",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Sessions idle for 30 minutes trigger a repo dream.",
+      "confidence": 0.6,
+      "age_days": 20
+    },
+    {
+      "key": "m24",
+      "fact": "f24",
+      "type": "decision",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Contradictions are flagged for a human instead of picking a winner automatically.",
+      "confidence": 0.8,
+      "age_days": 75
+    },
+    {
+      "key": "m25",
+      "fact": "f25",
+      "type": "convention",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Mypy runs in strict mode for src, tests and scripts.",
+      "confidence": 0.75,
+      "age_days": 85
+    },
+    {
+      "key": "m26",
+      "fact": "f26",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "pgvector HNSW scans can return too few rows when filters remove most neighbours.",
+      "confidence": 0.65,
+      "age_days": 15
+    },
+    {
+      "key": "m27",
+      "fact": "f27",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "The admin CLI creates device tokens with somnia-admin create-device.",
+      "confidence": 0.7,
+      "age_days": 45
+    },
+    {
+      "key": "m28",
+      "fact": "f28",
+      "type": "todo",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Expose a usage chart per model on the dashboard.",
+      "confidence": 0.45,
+      "age_days": 5
+    },
+    {
+      "key": "m29",
+      "fact": "f29",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "OpenAPI types for the dashboard are generated with npm run gen:api.",
+      "confidence": 0.7,
+      "age_days": 35
+    },
+    {
+      "key": "m30",
+      "fact": "f30",
+      "type": "gotcha",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Regenerate dashboard/src/lib/api/schema.d.ts after changing API models or CI fails.",
+      "confidence": 0.75,
+      "age_days": 33
+    },
+    {
+      "key": "m31",
+      "fact": "f31",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Health check endpoint is GET /healthz and it pings the database.",
+      "confidence": 0.6,
+      "age_days": 55
+    },
+    {
+      "key": "m32",
+      "fact": "f32",
+      "type": "decision",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Retrieval packs the profile first, then the checkpoint, then memories under the token budget.",
+      "confidence": 0.8,
+      "age_days": 60
+    },
+    {
+      "key": "m33",
+      "fact": "f33",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Today we paired on the release notes for the dashboard.",
+      "confidence": 0.9,
+      "age_days": 0
+    },
+    {
+      "key": "m34",
+      "fact": "f34",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "The team prefers short pull requests with screenshots in the body.",
+      "confidence": 0.9,
+      "age_days": 1
+    },
+    {
+      "key": "m35",
+      "fact": "f35",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Weekly sync moved to Thursday afternoons.",
+      "confidence": 0.85,
+      "age_days": 0
+    },
+    {
+      "key": "m36",
+      "fact": "f36",
+      "type": "todo",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Clean up the stale feature branches on the remote.",
+      "confidence": 0.8,
+      "age_days": 1
+    },
+    {
+      "key": "m37",
+      "fact": "f37",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "We are tracking flaky tests in the project board.",
+      "confidence": 0.85,
+      "age_days": 2
+    },
+    {
+      "key": "m38",
+      "fact": "f38",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/api",
+      "branch": null,
+      "content": "Release checklist lives in the wiki and is reviewed before each deploy.",
+      "confidence": 0.8,
+      "age_days": 1
+    },
+    {
+      "key": "m39",
+      "fact": "f39",
+      "type": "fact",
+      "scope": "branch",
+      "repo": "acme/api",
+      "branch": "main",
+      "content": "On main, the conflicts page is being redesigned with side-by-side diffs.",
+      "confidence": 0.6,
+      "age_days": 4
+    },
+    {
+      "key": "m40",
+      "fact": "f40",
+      "type": "decision",
+      "scope": "branch",
+      "repo": "acme/api",
+      "branch": "feature-x",
+      "content": "Feature-x branch switches the worker to asyncio.",
+      "confidence": 0.7,
+      "age_days": 3
+    },
+    {
+      "key": "m41",
+      "fact": "f41",
+      "type": "convention",
+      "scope": "global",
+      "repo": null,
+      "branch": null,
+      "content": "Write conventional commit messages like feat:, fix:, docs:.",
+      "confidence": 0.8,
+      "age_days": 140
+    },
+    {
+      "key": "m42",
+      "fact": "f42",
+      "type": "convention",
+      "scope": "global",
+      "repo": null,
+      "branch": null,
+      "content": "Never force-push to shared branches.",
+      "confidence": 0.9,
+      "age_days": 160
+    },
+    {
+      "key": "m43",
+      "fact": "f43",
+      "type": "convention",
+      "scope": "global",
+      "repo": null,
+      "branch": null,
+      "content": "Use uv for every Python project instead of pip and virtualenv.",
+      "confidence": 0.8,
+      "age_days": 120
+    },
+    {
+      "key": "m44",
+      "fact": "f43",
+      "type": "convention",
+      "scope": "global",
+      "repo": null,
+      "branch": null,
+      "content": "Use uv for every Python project instead of pip and a virtualenv.",
+      "confidence": 0.6,
+      "age_days": 1
+    },
+    {
+      "key": "m45",
+      "fact": "f45",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/web",
+      "branch": null,
+      "content": "Run the web tests with pnpm vitest.",
+      "confidence": 0.8,
+      "age_days": 10
+    },
+    {
+      "key": "m46",
+      "fact": "f46",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/web",
+      "branch": null,
+      "content": "The web app deploys on Vercel previews per pull request.",
+      "confidence": 0.8,
+      "age_days": 5
+    },
+    {
+      "key": "m47",
+      "fact": "f47",
+      "type": "fact",
+      "scope": "repo",
+      "repo": "acme/web",
+      "branch": null,
+      "content": "Migrations for the web app use Prisma migrate.",
+      "confidence": 0.8,
+      "age_days": 2
+    }
+  ],
+  "queries": [
+    {
+      "query": "how do I run the tests?",
+      "relevant": [
+        "f01"
+      ],
+      "kind": "duplicate"
+    },
+    {
+      "query": "what should I do before committing code",
+      "relevant": [
+        "f03",
+        "f41"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "query": "why did we pick psycopg instead of an ORM",
+      "relevant": [
+        "f04"
+      ],
+      "kind": "old"
+    },
+    {
+      "query": "vector operator not found error",
+      "relevant": [
+        "f05"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "how are database migrations applied",
+      "relevant": [
+        "f06",
+        "f07"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "can I change an old migration that was already merged",
+      "relevant": [
+        "f07"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "what database role does the API use",
+      "relevant": [
+        "f08"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "password authentication failed for somnia_api after running tests",
+      "relevant": [
+        "f09"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "embedding dimensions",
+      "relevant": [
+        "f10"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "how do we delete a memory",
+      "relevant": [
+        "f12"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "how should tokens be counted",
+      "relevant": [
+        "f13"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "can multiple workers process events at the same time",
+      "relevant": [
+        "f14"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "query": "dashboard build fails offline fonts",
+      "relevant": [
+        "f15"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "how are device tokens stored",
+      "relevant": [
+        "f16"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "where do we deploy the api",
+      "relevant": [
+        "f17"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "should I use plain dicts in API handlers",
+      "relevant": [
+        "f19"
+      ],
+      "kind": "duplicate"
+    },
+    {
+      "query": "chunks not showing up on another branch",
+      "relevant": [
+        "f21"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "query": "when does a dream run automatically",
+      "relevant": [
+        "f22",
+        "f23"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "query": "what happens when two memories contradict each other",
+      "relevant": [
+        "f24"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "type checking settings",
+      "relevant": [
+        "f25"
+      ],
+      "kind": "semantic"
+    },
+    {
+      "query": "filtered vector search returns too few results",
+      "relevant": [
+        "f26"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "generate typescript types for the dashboard",
+      "relevant": [
+        "f29",
+        "f30"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "CI fails after changing API models",
+      "relevant": [
+        "f30"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "commit message format",
+      "relevant": [
+        "f41"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "is force pushing allowed",
+      "relevant": [
+        "f42"
+      ],
+      "kind": "morphology"
+    },
+    {
+      "query": "which python package manager should I use",
+      "relevant": [
+        "f43"
+      ],
+      "kind": "duplicate"
+    },
+    {
+      "query": "how is context packed under the token budget",
+      "relevant": [
+        "f32"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "what is being redesigned on main",
+      "relevant": [
+        "f39"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "health check endpoint",
+      "relevant": [
+        "f31"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "query": "open todos for the conflicts endpoint",
+      "relevant": [
+        "f11"
+      ],
+      "kind": "lexical"
+    }
+  ]
+}
