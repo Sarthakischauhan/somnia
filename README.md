@@ -159,6 +159,12 @@ For each session with new events:
 3. **Decay** memories idle for `decay_after_days` by `confidence × decay_factor`, with a
    floor of `min_confidence`.
 
+That is `SOMNIA_DREAM_MODE=pipeline`, the default. `SOMNIA_DREAM_MODE=agent` instead runs one
+bounded, read-only tool-using dream agent per user that returns a validated action list
+(merge, supersede, link, promote, flag), applied only through the merge and conflict paths.
+Preview a run with `uv run somnia dream --user <id> --dry-run`. See [docs/dream.md](docs/dream.md)
+for the tools, the bounds, the environment variables, and the monitoring fields.
+
 Nothing is hard-deleted. Each user is processed separately. The run is logged as one
 `dream_runs` row per user, with that user's counts (or the error), wall-clock `started_at`
 and `finished_at`, and the `logical_now` used for decay.
