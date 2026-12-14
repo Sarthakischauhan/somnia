@@ -310,6 +310,10 @@ uv run somnia-admin create-device --user-id <auth.users id> --name laptop   # pr
    environment, then use `somnia-agent login --api-url https://YOUR-API.onrender.com`.
    Supabase sign-in provides access to user-scoped reads and management. Existing agent
    ingestion and task writes use their device credentials.
+6. After every `supabase db push`, run `uv run python -m scripts.check_deploy_grants` with
+   `SOMNIA_SERVICE_DATABASE_URL` set. It checks with `has_column_privilege` that neither
+   `somnia_api` nor `authenticated` can update `project_profile_entries.confidence` or
+   `source_session_ids`, and exits 1 naming any grant still in place.
 
 The API's `/healthz` checks PostgreSQL readiness. The worker handles SIGTERM and finishes
 the current tick when time permits. An interrupted transaction leaves event and dream work
