@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from somnia.api.schemas import Offset
 from somnia.config import ApiSettings
 from somnia.db.client import Conn
 from somnia.devices.manage import (
@@ -80,7 +81,7 @@ def build_management_router(
         include_superseded: bool = False,
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
         sort: MemorySort = "updated_at",
         order: SortOrder = "desc",
     ) -> MemoryPage:
@@ -112,7 +113,7 @@ def build_management_router(
         include_superseded: bool = False,
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
         sort: MemorySort = "updated_at",
         order: SortOrder = "desc",
     ) -> MemoryOverview:
@@ -148,7 +149,7 @@ def build_management_router(
     def get_dream_runs(
         db: Db,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> DreamRunPage:
         return list_dream_runs(db, limit, offset)
 
@@ -168,7 +169,7 @@ def build_management_router(
     def get_latest_checkpoints(
         db: Db,
         limit: Annotated[int | None, Query(ge=1, le=200)] = None,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> CheckpointPage:
         """Without limit, every repo and branch (the response is still a page)."""
         return latest_checkpoints(db, limit, offset)
@@ -178,7 +179,7 @@ def build_management_router(
         db: Db,
         status_in: Annotated[list[TaskStatusName] | None, Query(alias="status")] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> TaskQueue:
         statuses = status_in or ["queued", "running", "done", "failed"]
         return task_queue(db, statuses, limit, offset)
@@ -196,7 +197,7 @@ def build_management_router(
         status_in: Annotated[list[ConflictStatus] | None, Query(alias="status")] = None,
         outcome: Annotated[list[ConflictOutcome] | None, Query()] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> ConflictPage:
         return list_conflicts(
             db,
@@ -210,7 +211,7 @@ def build_management_router(
     def get_devices(
         db: Db,
         limit: Annotated[int | None, Query(ge=1, le=200)] = None,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> DevicePage:
         """Without limit, every device (the response is still a page)."""
         return list_devices(db, limit, offset)

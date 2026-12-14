@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
+from somnia.db.client import MAX_OFFSET, Conn
 from somnia.db.vectors import to_vector_literal
 from somnia.memory.dreaming import run_dream
 from tests.conftest import FIXED_NOW, Device, make_device, post_session
@@ -121,6 +121,22 @@ def test_page_limits_are_validated(
 ) -> None:
     for bad in ({"limit": 0}, {"limit": 201}, {"offset": -1}):
         assert client.get(path, headers=device.headers, params={**params, **bad}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [*((path, params) for path, params, _ in LISTS), ("/v1/project-learnings", {})],
+)
+def test_offsets_past_int4_are_refused_not_a_500(
+    client: TestClient, device: Device, path: str, params: dict[str, Any]
+) -> None:
+    def status(offset: int) -> int:
+        response = client.get(path, headers=device.headers, params={**params, "offset": offset})
+        return response.status_code
+
+    assert status(MAX_OFFSET) == 200
+    assert status(MAX_OFFSET + 1) == 422
+    assert status(2**63) == 422  # used to reach Postgres and fail with a 500
 
 
 def test_totals_and_pages_respect_filters(

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from somnia.api.schemas import Offset
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
 from somnia.memory.curation import (
@@ -78,7 +79,7 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
         q: str | None = None,
         include_retired: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
         sort: LearningSort = "updated_at",
         order: SortOrder = "desc",
     ) -> LearningPage:

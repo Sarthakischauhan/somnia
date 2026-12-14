@@ -16,7 +16,7 @@ from psycopg import sql
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
-from somnia.db.client import Conn
+from somnia.db.client import MAX_OFFSET, Conn
 from somnia.memory.curation import StaleMergeError, merge_memory_rows
 from somnia.memory.models import ProfileSection
 
@@ -65,7 +65,7 @@ class LearningFilter(BaseModel):
     q: str | None = None
     include_retired: bool = False
     limit: int = Field(default=50, ge=1, le=200)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
     sort: LearningSort = "updated_at"
     order: Literal["asc", "desc"] = "desc"
 
