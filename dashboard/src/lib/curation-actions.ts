@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { type MemoryType, type ProfileSection, somnia, unwrap } from "@/lib/api/client";
+import { type LearningEdit, learningPatchBody } from "@/lib/learning-edit";
 
 export interface MemoryEdit {
   content: string;
@@ -50,19 +51,18 @@ export async function mergeMemories(keepId: string, mergeIds: string[], content:
   refreshMemories(keepId);
 }
 
-export interface LearningEdit {
-  content: string;
-  section: ProfileSection;
-}
-
-export async function editLearning(entryId: string, edit: LearningEdit): Promise<void> {
-  const content = edit.content.trim();
-  if (!content) throw new Error("content is required");
+export async function editLearning(
+  entryId: string,
+  original: { content: string; section: ProfileSection },
+  edit: LearningEdit,
+): Promise<void> {
+  const body = learningPatchBody(original, edit);
+  if (Object.keys(body).length === 0) return;
   const api = await somnia();
   unwrap(
     await api.PATCH("/v1/project-learnings/{entry_id}", {
       params: { path: { entry_id: entryId } },
-      body: { content, section: edit.section },
+      body,
     }),
   );
   refreshMemories();
