@@ -188,7 +188,10 @@ def _lift_to_repo(conn: Conn, user_id: UUID, branch_id: UUID, now: datetime, why
         raise StaleActionError("memory vanished")
     candidate = MemoryCandidate(type=row[0], scope="repo", content=row[2], confidence=row[3])
     target = target_for(candidate, user_id, row[1], "")
-    lifted = insert_memory(conn, target, candidate, row[2], row[4], list(row[5]), now)
+    # The same learning promoted from two branches lifts to one repo memory, not two.
+    lifted = identical_active(conn, target, candidate, row[2]) or insert_memory(
+        conn, target, candidate, row[2], row[4], list(row[5]), now
+    )
     _replace_through_conflict(
         conn, user_id, branch_id, lifted, row[1], why or "promoted to a project learning", now
     )

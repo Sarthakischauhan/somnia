@@ -341,3 +341,18 @@ def test_supersede_and_link_go_through_conflict_paths(service_conn: Conn, seeded
         (m["m-poll"],),
     ).fetchone()
     assert replaced == ("the worker listens for notify events",)
+
+
+def test_one_learning_promoted_from_two_branches_lifts_to_one_repo_memory(
+    service_conn: Conn, seeded: Seeded, llm: SymphonyLlm
+) -> None:
+    run_dream(
+        service_conn, FakeLlm(), FakeEmbedder(), POLICY, FIXED_NOW, agent=DreamAgent(llm, POLICY)
+    )
+    same_home = service_conn.execute(
+        "select content, repo, branch, scope from public.memories where user_id = %s"
+        " and superseded_by is null and archived_at is null"
+        " group by 1, 2, 3, 4 having count(*) > 1",
+        (seeded.users["main"],),
+    ).fetchall()
+    assert same_home == []
