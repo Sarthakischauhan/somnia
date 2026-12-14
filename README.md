@@ -8,7 +8,9 @@ ranked, token-budgeted context.
 The store is Supabase Postgres with pgvector. Harness integrations for Claude Code, Codex,
 and Grok Build live in [`plugins/`](plugins/README.md), on top of the
 [`somnia-agent`](agent/README.md) CLI (hook ingest, session-start context, checkpoints, and
-an MCP server). Any other agent that can send HTTP can use the [API](docs/api.md).
+an MCP server). Any other agent that can send HTTP can use the [API](docs/api.md). The
+[integration guide](docs/integrations.md) covers every client: harnesses, MCP clients, chat
+apps, and the REST API.
 
 To run it locally, start at [Setup](#setup).
 

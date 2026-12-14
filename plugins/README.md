@@ -1,7 +1,9 @@
 # Harness plugins
 
 The integrations call the same CLI, [`somnia-agent`](../agent/README.md). Install it and
-log in once per device, then follow the harness guide.
+log in once per device, then follow the harness guide. For MCP clients (Cursor, VS Code,
+Zed), chat apps, the REST API, and what each client cannot do, see the
+[integration guide](../docs/integrations.md).
 
 | Harness | Silent ingest | Session-start context | Checkpoints | MCP | Guide |
 | --- | --- | --- | --- | --- | --- |
