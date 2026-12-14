@@ -57,8 +57,8 @@ class LatencyReport(BaseModel):
     p95_ms: float
     mean_ms: float
     max_ms: float
-    mean_memories_returned: float
-    short_results: int
+    mean_items_returned: float
+    short_results: int  # requests that returned fewer than k items (memories + chunks)
 
 
 def _vocabulary(rng: random.Random, size: int) -> list[str]:
@@ -187,7 +187,7 @@ def run(service: str, api: str, shape: BenchShape, explain: bool) -> LatencyRepo
         p95_ms=_percentile(timings, 95),
         mean_ms=statistics.fmean(timings),
         max_ms=max(timings),
-        mean_memories_returned=statistics.fmean(returned),
+        mean_items_returned=statistics.fmean(returned),
         short_results=sum(n < shape.k for n in returned),
     )
 
@@ -218,7 +218,7 @@ def _time_requests(
             response.raise_for_status()
             if i >= min(shape.warmup, len(queries) - 1):
                 timings.append(elapsed)
-                returned.append(sum(m["source"] == "memory" for m in response.json()["memories"]))
+                returned.append(len(response.json()["memories"]))
     return timings, returned
 
 
