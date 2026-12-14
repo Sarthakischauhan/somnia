@@ -105,10 +105,19 @@ def test_dashboard_and_devices_share_only_their_owners_data(
         assert minted["token"].startswith("smn_")
         assert "token_hash" not in created.text
         fresh = {"Authorization": f"Bearer {minted['token']}"}
-        assert client.get("/v1/memories", headers=fresh).json()["items"] == first
+        # The memory was archived above, so compare the owner's full view, archived included.
+        everything = {"include_archived": True}
+        minted_view = client.get(memories, headers=fresh, params=everything).json()["items"]
+        assert [m["content"] for m in minted_view] == ["Alice uses uv"]
+        assert (
+            minted_view
+            == client.get(memories, headers=alice_jwt, params=everything).json()["items"]
+        )
         listed = client.get("/v1/devices", headers=alice_jwt).json()
         assert sorted(item["name"] for item in listed) == ["laptop", "laptop"]
-        assert client.get("/v1/devices", headers=bob_jwt).json() == []
+        # Bob sees only the device make_device gave him, never Alice's.
+        bob_devices = client.get("/v1/devices", headers=bob_jwt).json()
+        assert [item["id"] for item in bob_devices] == [str(bob.device_id)]
         revoked = client.post(f"/v1/devices/{minted['device']['id']}/revoke", headers=alice_jwt)
         assert revoked.status_code == 200
         assert revoked.json()["revoked_at"] is not None

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from somnia.db.client import Conn
 from somnia.ingestion.pipeline import process_pending_events
-from tests.conftest import Device, make_device
+from tests.conftest import Device, TestDatabase, make_device
 from tests.fixtures.providers import FakeEmbedder
 
 pytestmark = pytest.mark.db
@@ -191,7 +191,7 @@ def test_secrets_are_redacted_before_events_are_stored(
 
 
 def test_worker_claims_skip_locked_batches_for_concurrent_users(
-    client: TestClient, device: Device, service_conn: Conn
+    client: TestClient, device: Device, service_conn: Conn, database: TestDatabase
 ) -> None:
     from collections.abc import Sequence
     from concurrent.futures import ThreadPoolExecutor
@@ -217,7 +217,8 @@ def test_worker_claims_skip_locked_batches_for_concurrent_users(
         )
         try:
             assert claiming.wait(5)
-            with psycopg.connect(service_conn.info.dsn, autocommit=True) as second:
+            # conn.info.dsn omits the password, so connect with the fixture's full URL.
+            with psycopg.connect(database.service_url, autocommit=True) as second:
                 second.execute("set statement_timeout = 1000")
                 assert process_pending_events(second, FakeEmbedder(), 2, 1200, 150) == 1
         finally:
