@@ -75,15 +75,16 @@ order by coalesce(v.vector_rank, t.text_rank), m.id
 
 
 def memory_candidates(
-    conn: Conn, vector: str, text: str, repo: str, branch: str, limit: int
+    conn: Conn, vector: str, tq: str | None, repo: str, branch: str, limit: int
 ) -> list[MemoryCandidateRow]:
-    """Union of the best LIMIT memories by vector and the best LIMIT by full text, in scope."""
+    """Union of the best LIMIT memories by vector and the best LIMIT by full text, in scope.
+    TQ is the query's tsquery text from text_query (None when the query has no lexemes)."""
     with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
         cur.execute(
             _MEMORY_SQL,
             {
                 "v": vector,
-                "tq": text_query(conn, text),
+                "tq": tq,
                 "repo": repo,
                 "branch": branch,
                 "limit": limit,
@@ -137,19 +138,20 @@ order by coalesce(c.vector_rank, c.text_rank), c.id
 def undreamt_chunks(
     conn: Conn,
     vector: str,
-    text: str,
+    tq: str | None,
     repo: str,
     branch: str,
     memory_ids: Sequence[UUID],
     limit: int,
 ) -> list[ChunkCandidateRow]:
-    """Chunks of undreamt events on the requested branch (RLS-scoped), ranked both ways."""
+    """Chunks of undreamt events on the requested branch (RLS-scoped), ranked both ways.
+    TQ is the query's tsquery text from text_query, the same one memory_candidates gets."""
     with conn.cursor(row_factory=class_row(ChunkCandidateRow)) as cur:
         cur.execute(
             _CHUNK_SQL,
             {
                 "v": vector,
-                "tq": text_query(conn, text),
+                "tq": tq,
                 "repo": repo,
                 "branch": branch,
                 "mids": list(memory_ids),

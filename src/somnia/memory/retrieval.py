@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
-from somnia.memory.candidates import memory_candidates, undreamt_chunks
+from somnia.memory.candidates import memory_candidates, text_query, undreamt_chunks
 from somnia.memory.disputes import OpenDisputes, load_open_disputes
 from somnia.memory.hybrid import ContextItem, chunk_items, merge_ranked
 from somnia.memory.models import Embedder
@@ -92,17 +92,18 @@ def build_session_context(
     )
     vector = to_vector_literal(embedder.embed([query])[0])
     disputes = load_open_disputes(conn)
+    tq = text_query(conn, query)
     memory_rows = [
         row
         for row in memory_candidates(
-            conn, vector, query, request.repo, request.branch, weights.candidate_pool
+            conn, vector, tq, request.repo, request.branch, weights.candidate_pool
         )
         if row.id not in disputes.withheld
     ]
     chunk_rows = undreamt_chunks(
         conn,
         vector,
-        query,
+        tq,
         request.repo,
         request.branch,
         [m.id for m in memory_rows],
