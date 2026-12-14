@@ -17,10 +17,10 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
 
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen={sidebarOpen}>
+      <SidebarProvider defaultOpen={sidebarOpen} className="h-svh overflow-hidden">
         <AppSidebar />
-        <SidebarInset>
-          <header className="flex h-12 items-center gap-2 border-b px-4">
+        <SidebarInset className="h-svh min-w-0 overflow-hidden">
+          <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
             <span className="text-sm text-muted-foreground">somnia admin</span>
@@ -29,7 +29,9 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
               <Button size="sm" variant="outline" type="submit">Sign out</Button>
             </form>
           </header>
-          <main className="mx-auto w-full max-w-6xl px-6 py-8">{children}</main>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-6xl px-6 py-8">{children}</div>
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
