@@ -50,7 +50,7 @@ def build_context_router(
             half_life_days=settings.recency_half_life_days,
             candidate_pool=k * settings.candidate_pool_factor,
             chunk_weight=settings.chunk_weight,
-            chunk_dedupe_similarity=settings.chunk_dedupe_similarity,
+            dedupe_similarity=settings.chunk_dedupe_similarity,
         )
         return build_session_context(db, embedder, request, clock(), weights, counter)
 

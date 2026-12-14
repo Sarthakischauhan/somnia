@@ -1,13 +1,16 @@
-"""Session-start context ranking + token budget against real pgvector."""
+"""Session-start context ranking (vector + full-text fusion) and token budget against
+real pgvector."""
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
+from somnia.memory.ranking import prior
 from somnia.memory.retrieval import checkpoint_text
 from somnia.memory.tokenizer import TiktokenCounter
 from somnia.sessions.models import CheckpointRecord
@@ -40,47 +43,80 @@ def _memory(
     return uuid.UUID(str(row[0]))
 
 
-def test_context_ranks_by_similarity_confidence_recency(
+def _vector(content: str) -> str:
+    return to_vector_literal(FakeEmbedder().embed([content])[0])
+
+
+def _context(client: TestClient, device: Device, query: str, k: int) -> list[dict[str, Any]]:
+    response = client.get(
+        "/v1/context",
+        headers=device.headers,
+        params={"repo": "acme/api", "branch": "main", "query": query, "k": k},
+    )
+    assert response.status_code == 200, response.text
+    items: list[dict[str, Any]] = response.json()["memories"]
+    return items
+
+
+def test_context_fuses_ranks_with_bounded_priors_and_drops_restatements(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:
     _memory(service_conn, device, "database migrations use supabase cli", 0.9, 0)
+    # cosine 0.91 with the memory above: the same statement, so it never takes a slot.
     _memory(service_conn, device, "database migrations use supabase cli locally", 0.9, 120)
     _memory(service_conn, device, "database migrations use supabase", 0.2, 0)
-    _memory(service_conn, device, "frontend uses tailwind", 0.9, 0)
+    _memory(service_conn, device, "frontend uses tailwind", 0.9, 0)  # no shared term
     _memory(service_conn, device, "database migrations use supabase cli", 0.9, 0, repo="other/repo")
     _memory(
         service_conn, device, "database migrations use supabase cli old", 1.0, 0, superseded=True
     )
 
-    response = client.get(
-        "/v1/context",
-        headers=device.headers,
-        params={
-            "repo": "acme/api",
-            "branch": "main",
-            "query": "database migrations supabase cli",
-            "k": 3,
-            "token_budget": 1000,
-        },
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    contents = [m["content"] for m in body["memories"]]
-    assert contents[0] == "database migrations use supabase cli"
-    assert "database migrations use supabase cli old" not in contents
-    assert len(contents) == 3
-    scores = [m["score"] for m in body["memories"]]
+    items = _context(client, device, "database migrations supabase cli", k=3)
+    assert [m["content"] for m in items] == [
+        "database migrations use supabase cli",
+        "database migrations use supabase",
+    ]
+    scores = [m["score"] for m in items]
     assert scores == sorted(scores, reverse=True)
-    for m in body["memories"]:
-        assert m["score"] == pytest.approx(m["similarity"] * m["confidence"] * m["recency"])
-    stale = next(m for m in body["memories"] if m["content"].endswith("locally"))
-    assert stale["recency"] == pytest.approx(0.5**4)
+    assert items[0]["relevance"] > items[1]["relevance"]
+    for m in items:
+        assert m["score"] == pytest.approx(m["relevance"] * prior(m["confidence"], m["recency"]))
 
     used = service_conn.execute(
         "select count(*) from public.memories where last_used_at is not null"
     ).fetchone()
     assert used is not None
-    assert used[0] == 3
+    assert used[0] == 2
+
+
+def test_full_text_finds_stemmed_terms_the_vector_misses(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    _memory(service_conn, device, "Migrations are applied in order", 0.6, 90)
+    _memory(service_conn, device, "Format code with ruff before you push", 0.9, 0)
+
+    (found,) = _context(client, device, "apply migration", k=5)
+    assert found["content"] == "Migrations are applied in order"
+    assert found["similarity"] == 0.0  # no shared token for the hashed bag-of-words vector
+    assert found["relevance"] == pytest.approx(0.5)  # first place in the full-text list only
+    assert _context(client, device, "the and of", k=5) == []  # stopwords match nothing
+
+
+def test_global_memories_join_repo_scope_and_other_branches_stay_out(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    for scope, repo, branch, content in (
+        ("global", "other/repo", None, "never force push shared branches"),
+        ("branch", "acme/api", "topic", "force push is fine on topic"),
+        ("branch", "acme/api", "main", "never force push main"),
+    ):
+        service_conn.execute(
+            "insert into public.memories (user_id, type, scope, repo, branch, content, embedding,"
+            " confidence) values (%s, 'convention', %s, %s, %s, %s, %s::extensions.vector, 0.8)",
+            (device.user_id, scope, repo, branch, content, _vector(content)),
+        )
+    contents = {m["content"] for m in _context(client, device, "force push", k=5)}
+    assert contents == {"never force push shared branches", "never force push main"}
 
 
 def test_context_packs_checkpoint_and_memories_under_token_budget(
@@ -94,7 +130,10 @@ def test_context_packs_checkpoint_and_memories_under_token_budget(
         headers=device.headers,
         json={"goal": "add retries", "state": "wip", "next_steps": ["write test"]},
     )
-    contents = [f"retries note {i} " + "lorem ipsum " * 20 for i in range(5)]
+    # Distinct filler per note, so no two notes restate each other (cosine < 0.9), and
+    # one-token words, so every note costs the same whichever two are ranked first.
+    words = ["red", "blue", "green", "black", "white"]
+    contents = [f"retries note {word} " + f"{word} " * 20 for word in words]
     for i, content in enumerate(contents):
         _memory(service_conn, device, content, 0.9, i)
 
