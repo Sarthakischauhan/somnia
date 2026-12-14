@@ -38,15 +38,14 @@ from somnia.memory.manage import (
     MemoryFilter,
     MemoryOverview,
     MemoryPage,
-    MemoryPatch,
-    MemoryRecord,
+    MemorySort,
     RepoBranch,
+    SortOrder,
     get_memory,
     list_memories,
     list_repo_branches,
     memory_detail,
     memory_overview,
-    patch_memory,
 )
 from somnia.memory.models import MemoryScope, MemoryType
 from somnia.memory.profile_context import ProjectProfileOut, load_profile
@@ -75,6 +74,8 @@ def build_management_router(
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
+        sort: MemorySort = "updated_at",
+        order: SortOrder = "desc",
     ) -> MemoryPage:
         return list_memories(
             db,
@@ -88,6 +89,8 @@ def build_management_router(
                 include_archived=include_archived,
                 limit=limit,
                 offset=offset,
+                sort=sort,
+                order=order,
             ),
         )
 
@@ -103,6 +106,8 @@ def build_management_router(
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
+        sort: MemorySort = "updated_at",
+        order: SortOrder = "desc",
     ) -> MemoryOverview:
         return memory_overview(
             db,
@@ -116,6 +121,8 @@ def build_management_router(
                 include_archived=include_archived,
                 limit=limit,
                 offset=offset,
+                sort=sort,
+                order=order,
             ),
         )
 
@@ -125,13 +132,6 @@ def build_management_router(
         if memory is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "memory not found")
         return memory_detail(db, memory)
-
-    @router.patch("/memories/{memory_id}")
-    def patch_memory_route(memory_id: UUID, body: MemoryPatch, db: Db) -> MemoryRecord:
-        updated = patch_memory(db, memory_id, body)
-        if updated is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "memory not found")
-        return updated
 
     @router.get("/repos")
     def get_repos(db: Db) -> list[RepoBranch]:

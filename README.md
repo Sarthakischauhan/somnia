@@ -176,7 +176,7 @@ and `finished_at`, and the `logical_now` used for decay.
 | **Python 3.12 + FastAPI** | Decided for the project. FastAPI derives validation and OpenAPI docs from type hints. |
 | **Pydantic v2** | One typed model per request, response, and DB row (`class_row`). Discriminated unions for event kinds. |
 | **psycopg 3 + psycopg-pool** | Typed Postgres driver. `SET LOCAL ROLE` and claims per transaction for RLS. `SKIP LOCKED` queues. No ORM: the SQL (vector ops, RLS, upserts) is the point. |
-| **pgvector (HNSW, cosine)** | Embeddings live next to the data they describe. RLS applies to them too. |
+| **pgvector (HNSW, cosine) + Postgres full-text** | Embeddings and a stored english `tsvector` live next to the data they describe. RLS applies to them too. |
 | **uv, ruff, mypy `--strict`, pytest** | Fast reproducible env (`uv.lock`), one linter and formatter, strict typing with the pydantic plugin, tests against a real database. |
 
 Code rules: small modules named for one job, no `utils`, no `getattr` or `hasattr`, and
@@ -246,24 +246,33 @@ no shared `SOMNIA_ADMIN_TOKEN` in the dashboard.
 
 | Page | Shows |
 | --- | --- |
-| `/project` | project profile per repo: six sections, each entry with confidence and provenance (memory / checkpoint, sessions) |
+| `/project` | project learnings table across repos: section counts, repo / section filters, search, sort, edit wording or section, retire / restore, merge duplicates within a repo; provenance (memory / checkpoint, sessions) |
 | `/conflicts` | flagged contradictions side by side with **Keep existing / Keep new / Keep both**; history of resolved and auto-reconciled (superseded / coexist) conflicts |
-| `/memories` | list with repo / branch / type / scope filters, content search, include superseded / archived |
-| `/memories/[id]` | provenance (`source_session_ids` → sessions), full `superseded_by` chain both ways, edit confidence, archive / restore |
+| `/memories` | sortable table (updated, created, last used, confidence, uses, type, repo) with repo / branch / type / scope filters, content search, include superseded / archived, paging; edit, archive, select-and-merge duplicates |
+| `/memories/[id]` | provenance (`source_session_ids` → sessions), full `superseded_by` chain both ways, edit confidence, archive / restore, similar active memories with **Merge here** |
 | `/dreaming` | `dream_runs` history (sessions, added, merged, superseded, decayed, duration), **Run dream now**, schedule status (worker interval, pg_cron job, last success, pending requests) |
 | `/sessions` | latest checkpoint per repo/branch, task queue counts and recent tasks |
 
 Dashboard routes accept Supabase access tokens when configured, and still accept Somnia
 device tokens for existing API clients. Both credentials are scoped by RLS to their owner.
 Agent session, context, and task routes still require a device token.
-Column grants allow updates to `confidence`, `archived_at`, `last_used_at`, and
-`use_count` only.
+Column grants allow updates to `content`, `embedding`, `type`, `confidence`, `archived_at`,
+`last_used_at`, and `use_count` on memories, and to the curated columns of profile entries.
+Merging runs in `somnia_merge_memories` (security definer, checks ownership). Nothing is
+hard-deleted: delete means archive (memories) or retire (learnings).
 
 | Method and path | Body or query | Returns |
 | --- | --- | --- |
-| `GET /v1/memories` | `repo`, `branch`, `type`, `scope`, `q`, `include_superseded`, `include_archived`, `limit`, `offset` | `{items: Memory[], total}` |
+| `GET /v1/memories` | `repo`, `branch`, `type`, `scope`, `q`, `include_superseded`, `include_archived`, `limit`, `offset`, `sort`, `order` | `{items: Memory[], total}` |
 | `GET /v1/memories/{id}` | | `{memory, sources: Session[], supersedes: Memory[], superseded_by_chain: Memory[]}` |
-| `PATCH /v1/memories/{id}` | `{confidence?: 0..1, archived?: bool}` | memory. Archive is soft (`archived_at`). |
+| `PATCH /v1/memories/{id}` | `{content?, type?, confidence?: 0..1, archived?: bool}` | memory. New content is re-embedded. Archive is soft (`archived_at`). |
+| `DELETE /v1/memories/{id}` | | archived memory (soft delete) |
+| `POST /v1/memories/merge` | `{keep_id, merge_ids, content?}` | kept memory. Merged rows are superseded by it; it takes their sessions, use counts and the highest confidence. `422` if `keep_id` is listed or a row is not active. |
+| `GET /v1/memories/{id}/similar` | `limit` | `[{memory, similarity}]` active memories in the same scope, most similar first |
+| `GET /v1/project-learnings` | `repo`, `section`, `q`, `include_retired`, `limit`, `offset`, `sort`, `order` | `{items: Learning[], total, sections: {section: count}}` |
+| `PATCH /v1/project-learnings/{id}` | `{content?, section?, retired?: bool}` | learning. Wording is saved on its source memory; a chosen section and a retirement survive profile rebuilds. |
+| `DELETE /v1/project-learnings/{id}` | | retired learning |
+| `POST /v1/project-learnings/merge` | `{keep_id, merge_ids}` | kept learning (same repo). Memory-backed duplicates are merged as memories; others are retired. |
 | `GET /v1/repos` | | `[{repo, branch}]` for filters |
 | `GET /v1/dream-runs` | `limit` | `DreamRun[]` |
 | `POST /v1/dream-runs` | | `202` requested run. The worker picks it up. |
@@ -340,9 +349,20 @@ A partial unique index keeps one pending dream per (user, repo). Later triggers 
 `coalesced` instead of queueing duplicates. The worker's sweeps skip repos that already have a
 run queued or running. A repo run consolidates and re-profiles only that repo.
 
+**Ranking.** Memory candidates are the union of the exact cosine top-N and the full-text top-N
+(stored english `tsvector`, OR of the query's stemmed terms) over the caller's scope. The two
+ranks are fused with reciprocal rank fusion (k = 60), normalised so first in both lists is
+1.0. Rank fusion is used instead of a weighted sum because cosine and `ts_rank_cd` are on
+unrelated scales. Confidence and recency are bounded priors: each maps into [0.5, 1], so they
+reorder close results but never erase an old, still-true convention. A memory whose cosine to a
+better-ranked returned memory is at least `SOMNIA_CHUNK_DEDUPE_SIMILARITY` (0.9) is dropped
+as a restatement. `scripts/eval_retrieval.py` scores this offline (recall@1/3/5/10, MRR@10)
+on `benchmarks/retrieval/fixture.json`, and `scripts/bench_retrieval_latency.py` measures
+latency on a seeded database.
+
 **Hybrid retrieval.** Chunks of events past their session's dream watermark are ranked with
-memories, so a session's new context is searchable before the next dream. Their score is
-`similarity × SOMNIA_CHUNK_WEIGHT (0.5) × recency`. A chunk is dropped when a candidate memory
+memories, so a session's new context is searchable before the next dream. They go through
+the same two ranked lists, and `SOMNIA_CHUNK_WEIGHT` (0.5) stands in for the confidence prior. A chunk is dropped when a candidate memory
 is at least `SOMNIA_CHUNK_DEDUPE_SIMILARITY` (0.9) similar to it. Each item says
 `source: "memory" | "chunk"`.
 

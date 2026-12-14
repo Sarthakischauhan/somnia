@@ -2,7 +2,8 @@
 
 Only memories updated and checkpoints created since the profile's watermarks are read:
 active repo-scoped memories are (re)classified into a section and upserted by source
-memory; superseded or archived ones retire their entry. A branch's newest checkpoint
+memory (keeping a user-pinned section or user retirement); superseded or archived ones
+retire their entry. A branch's newest checkpoint
 replaces that branch's open-work entries. Entries are retired, never deleted.
 """
 
@@ -109,9 +110,15 @@ def _apply_memories(
             " confidence, source_memory_id, source_session_ids, created_at, updated_at)"
             " values (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " on conflict (profile_id, source_memory_id) where source_memory_id is not null"
-            " do update set section = excluded.section, content = excluded.content,"
-            " confidence = excluded.confidence, source_session_ids = excluded.source_session_ids,"
-            " updated_at = excluded.updated_at, retired_at = null",
+            # A section the user chose (section_pinned) and a learning the user retired
+            # (user_retired) survive the rebuild; everything else follows the memory.
+            " do update set section = case when project_profile_entries.section_pinned"
+            "   then project_profile_entries.section else excluded.section end,"
+            " content = excluded.content, confidence = excluded.confidence,"
+            " source_session_ids = excluded.source_session_ids,"
+            " updated_at = excluded.updated_at,"
+            " retired_at = case when project_profile_entries.user_retired"
+            "   then project_profile_entries.retired_at end",
             [
                 (
                     profile_id,

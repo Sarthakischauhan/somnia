@@ -1,8 +1,10 @@
 """Memory browsing and curation for the admin UI (RLS-scoped, no deletes)."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
+from psycopg import sql
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
@@ -33,6 +35,12 @@ class MemoryRecord(BaseModel):
     source_session_ids: list[UUID]
 
 
+MemorySort = Literal[
+    "updated_at", "created_at", "last_used_at", "confidence", "use_count", "type", "scope"
+]
+SortOrder = Literal["asc", "desc"]
+
+
 class MemoryFilter(BaseModel):
     repo: str | None = None
     branch: str | None = None
@@ -43,6 +51,8 @@ class MemoryFilter(BaseModel):
     include_archived: bool = False
     limit: int = Field(default=50, ge=1, le=200)
     offset: int = Field(default=0, ge=0)
+    sort: MemorySort = "updated_at"
+    order: SortOrder = "desc"
 
 
 class MemoryPage(BaseModel):
@@ -63,6 +73,8 @@ class MemoryDetail(BaseModel):
 
 
 class MemoryPatch(BaseModel):
+    content: str | None = Field(default=None, min_length=1)
+    type: MemoryType | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     archived: bool | None = None
 
@@ -94,14 +106,18 @@ def list_memories(conn: Conn, f: MemoryFilter) -> MemoryPage:
         "limit": f.limit,
         "offset": f.offset,
     }
+    # sort and order are Literal-validated; Identifier/SQL quote them regardless.
+    order = sql.SQL(
+        "select {columns}{filters} order by {sort} {direction} nulls last, id"
+        " limit %(limit)s offset %(offset)s"
+    ).format(
+        columns=sql.SQL(_COLUMNS),
+        filters=sql.SQL(_FILTER_SQL),
+        sort=sql.Identifier(f.sort),
+        direction=sql.SQL("asc" if f.order == "asc" else "desc"),
+    )
     with conn.cursor(row_factory=class_row(MemoryRecord)) as cur:
-        cur.execute(
-            "select "
-            + _COLUMNS
-            + _FILTER_SQL
-            + " order by updated_at desc, id limit %(limit)s offset %(offset)s",
-            params,
-        )
+        cur.execute(order, params)
         items = cur.fetchall()
     row = conn.execute("select count(*)" + _FILTER_SQL, params).fetchone()
     return MemoryPage(items=items, total=int(row[0]) if row else 0)
@@ -143,15 +159,28 @@ def memory_detail(conn: Conn, memory: MemoryRecord) -> MemoryDetail:
     return MemoryDetail(memory=memory, sources=sources, supersedes=older, superseded_by_chain=newer)
 
 
-def patch_memory(conn: Conn, memory_id: UUID, patch: MemoryPatch) -> MemoryRecord | None:
+def patch_memory(
+    conn: Conn, memory_id: UUID, patch: MemoryPatch, vector: str | None
+) -> MemoryRecord | None:
+    """vector is the embedding of patch.content (None when content is unchanged)."""
     with conn.cursor(row_factory=class_row(MemoryRecord)) as cur:
         cur.execute(
             "update public.memories set"
+            " content = coalesce(%(content)s, content),"
+            " embedding = coalesce(%(vector)s::extensions.vector, embedding),"
+            " type = coalesce(%(type)s, type),"
             " confidence = coalesce(%(confidence)s, confidence),"
             " archived_at = case when %(archived)s::boolean is null then archived_at"
             "   when %(archived)s then coalesce(archived_at, now()) else null end,"
             " updated_at = now() where id = %(id)s returning " + _COLUMNS,
-            {"confidence": patch.confidence, "archived": patch.archived, "id": memory_id},
+            {
+                "content": patch.content,
+                "vector": vector,
+                "type": patch.type,
+                "confidence": patch.confidence,
+                "archived": patch.archived,
+                "id": memory_id,
+            },
         )
         return cur.fetchone()
 
