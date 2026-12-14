@@ -33,6 +33,9 @@ FIXTURE = ROOT / "benchmarks/retrieval/fixture.json"
 
 
 class FixtureMemory(BaseModel):
+    """One fixture memory: KEY identifies the row, FACT the fact it states (restatements share it).
+    AGE_DAYS places it before the fixture's NOW."""
+
     key: str
     fact: str
     type: MemoryType
@@ -45,12 +48,18 @@ class FixtureMemory(BaseModel):
 
 
 class FixtureQuery(BaseModel):
+    """One labelled query: the facts (FixtureMemory.fact) that count as relevant, and a KIND
+    naming what the query tests."""
+
     query: str
     relevant: list[str]
     kind: str
 
 
 class Fixture(BaseModel):
+    """The whole fixture: the memories, the labelled queries, and the repo, branch and NOW the
+    queries run against."""
+
     description: str
     now: datetime
     repo: str
@@ -60,6 +69,9 @@ class Fixture(BaseModel):
 
 
 class QueryResult(BaseModel):
+    """One query's outcome: the relevant and returned facts, and the 1-based rank of the first
+    relevant one (None when none was returned)."""
+
     query: str
     kind: str
     relevant: list[str]
@@ -68,6 +80,9 @@ class QueryResult(BaseModel):
 
 
 class EvalReport(BaseModel):
+    """The eval result: recall at each k, MRR@10, how many out-of-scope memories were returned
+    (must be 0), and every query's result."""
+
     memories: int
     queries: int
     k_values: list[int]
@@ -78,6 +93,7 @@ class EvalReport(BaseModel):
 
 
 def load_fixture(path: Path = FIXTURE) -> Fixture:
+    """Read and validate the fixture JSON (benchmarks/retrieval/fixture.json by default)."""
     return Fixture.model_validate_json(path.read_text())
 
 
@@ -189,6 +205,8 @@ def evaluate(service_url: str, api_url: str, fixture: Fixture) -> EvalReport:
 
 
 def markdown(report: EvalReport) -> str:
+    """The report as a markdown table, followed by the queries with no relevant memory in the
+    top k."""
     keys = [f"recall@{k}" for k in report.k_values]
     header = "| " + " | ".join([*keys, "MRR@10"]) + " |"
     divider = "|" + "---:|" * (len(keys) + 1)
@@ -207,6 +225,7 @@ def markdown(report: EvalReport) -> str:
 
 
 def main() -> None:
+    """Run the eval on a throwaway database and print the markdown table; --output writes JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

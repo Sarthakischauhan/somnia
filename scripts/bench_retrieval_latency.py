@@ -36,6 +36,9 @@ TYPES = ("fact", "decision", "convention", "gotcha", "todo")
 
 
 class BenchShape(BaseModel):
+    """Dataset and workload size: users, repos, memories, sessions, chunks, timed queries,
+    warmups, k and the random seed."""
+
     users: int
     repos_per_user: int
     memories_per_repo: int
@@ -50,6 +53,9 @@ class BenchShape(BaseModel):
 
 
 class LatencyReport(BaseModel):
+    """The bench result: the shape, the seeded row counts, the querying user's in-scope
+    memories, latency percentiles in ms, and how many requests returned fewer than k items."""
+
     shape: BenchShape
     memories: int
     chunks: int
@@ -150,6 +156,8 @@ def _percentile(values: list[float], pct: float) -> float:
 
 
 def run(service: str, api: str, shape: BenchShape, explain: bool) -> LatencyReport:
+    """Seed a throwaway database (SERVICE_URL as owner, API_URL as the API role) and time the
+    context requests; EXPLAIN logs two more requests after timing when asked."""
     rng = random.Random(shape.seed)
     words = _vocabulary(rng, 3000)
     with psycopg.connect(service, autocommit=True) as conn:
@@ -225,6 +233,8 @@ def _time_requests(
 
 
 def main() -> None:
+    """Parse the shape from the command line, run the bench and print the report; --output
+    writes it as JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--users", type=int, default=20)
     parser.add_argument("--repos-per-user", type=int, default=5)
