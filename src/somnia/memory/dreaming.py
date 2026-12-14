@@ -99,10 +99,11 @@ def _dream_for_user(
     if agent is not None:
         try:
             counts, error = dream_user_with_agent(conn, agent, embedder, policy, now, user_id, repo)
-            flush_usage(conn, user_id, embedder, agent.llm)
         except Exception as exc:
+            _charge_failed(conn, user_id, embedder, agent.llm)
             finish_run(conn, run_id, DreamCounts(dream_mode="agent"), type(exc).__name__, now)
             raise
+        flush_usage(conn, user_id, embedder, agent.llm)
         finish_run(conn, run_id, counts, error, now)
         log.info(
             "dream run=%s user=%s mode=agent status=%s turns=%s tool_calls=%s tokens=%s"
@@ -142,6 +143,18 @@ def _dream_for_user(
                 )
             flush_usage(conn, user_id, embedder, llm)
     except Exception as exc:
+        _charge_failed(conn, user_id, embedder, llm)
         finish_run(conn, run_id, DreamCounts(dream_mode="pipeline"), type(exc).__name__, now)
         raise
     finish_run(conn, run_id, counts, None, now)
+
+
+def _charge_failed(conn: Conn, user_id: UUID, embedder: Embedder, llm: object) -> None:
+    """A failed dream still paid for the requests that succeeded before the failure, and
+    its rolled-back transaction did not record them: charge them to this user now, in
+    their own transaction, instead of leaving them for whichever user is flushed next."""
+    try:
+        with conn.transaction():
+            flush_usage(conn, user_id, embedder, llm)
+    except Exception:
+        log.exception("dream usage for user=%s could not be recorded", user_id)
