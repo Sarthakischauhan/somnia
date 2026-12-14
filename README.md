@@ -43,8 +43,9 @@ changes before switching machines.
 The PostgreSQL events table acts as the durable outbox. API ingestion commits the batch
 before returning `202`. Worker embedding, extraction and dreaming run independently.
 Sessions, explicit open tasks and token-budgeted memories are assembled for handoff.
-Ambiguous contradictions can use a bounded Symphony Core Harness run with a read-only,
-user-scoped evidence tool. Single-call operations use Core AI and Pydantic validation.
+With `SOMNIA_DREAM_MODE=agent`, a bounded Symphony Core Harness run per user reads with
+read-only, user-scoped tools and proposes validated actions ([docs/dream.md](docs/dream.md)).
+Single-call operations use Core AI and Pydantic validation.
 See the [refactor report](benchmarks/refactor.md) for measurements and rollout details.
 
 ```mermaid
