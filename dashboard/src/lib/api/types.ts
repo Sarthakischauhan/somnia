@@ -16,6 +16,9 @@ export type ConflictView = Schemas["ConflictView"];
 export type Resolution = Schemas["ConflictResolution"]["resolution"];
 export type Device = Schemas["DeviceRecord"];
 export type CreatedDevice = Schemas["CreatedDevice"];
+export type Learning = Schemas["LearningRecord"];
+export type LearningPage = Schemas["LearningPage"];
+export type SimilarMemory = Schemas["SimilarMemory"];
 export type MemoryType = Memory["type"];
 export type MemoryScope = Memory["scope"];
 
@@ -36,3 +39,9 @@ export const PROFILE_SECTIONS: readonly { key: ProfileSection; title: string }[]
   { key: "open_work", title: "Open work" },
   { key: "pitfalls", title: "Known pitfalls" },
 ];
+
+export const MEMORY_SORTS = ["updated_at", "created_at", "last_used_at", "confidence", "use_count", "type", "scope"] as const;
+export type MemorySort = (typeof MEMORY_SORTS)[number];
+export const LEARNING_SORTS = ["updated_at", "created_at", "confidence", "section", "repo"] as const;
+export type LearningSort = (typeof LEARNING_SORTS)[number];
+export type SortOrder = "asc" | "desc";

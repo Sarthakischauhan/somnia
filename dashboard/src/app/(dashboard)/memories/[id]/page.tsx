@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MemoryStatusBadge } from "@/components/memory-badges";
+import { SimilarMemories } from "@/components/memories/similar-memories";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +53,10 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
   }
   const { memory, sources, supersedes, superseded_by_chain } = detail;
   const archived = memory.archived_at !== null;
+  const active = !archived && memory.superseded_by === null;
+  const similar = active
+    ? unwrap(await api.GET("/v1/memories/{memory_id}/similar", { params: { path: { memory_id: id } } }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -129,6 +134,8 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
       </div>
+
+      {active && <SimilarMemories memoryId={memory.id} items={similar} />}
 
       <Card>
         <CardHeader>

@@ -5,13 +5,13 @@ top-k memories and undreamt chunks, packed under a tiktoken budget in that prior
 from datetime import datetime
 from uuid import UUID
 
-from psycopg.rows import class_row
 from pydantic import BaseModel
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
+from somnia.memory.candidates import memory_candidates, text_query, undreamt_chunks
 from somnia.memory.disputes import OpenDisputes, load_open_disputes
-from somnia.memory.hybrid import ContextItem, chunk_items, merge_ranked, undreamt_chunks
+from somnia.memory.hybrid import ContextItem, chunk_items, merge_ranked
 from somnia.memory.models import Embedder
 from somnia.memory.packing import pack_under_budget
 from somnia.memory.profile_context import (
@@ -20,7 +20,7 @@ from somnia.memory.profile_context import (
     entry_text,
     load_profile,
 )
-from somnia.memory.ranking import MemoryCandidateRow, rank_memories
+from somnia.memory.ranking import rank_memories
 from somnia.memory.tokenizer import TiktokenCounter, TokenEncoding
 from somnia.sessions.continuity import latest_open_checkpoint
 from somnia.sessions.models import CheckpointRecord
@@ -37,10 +37,10 @@ class ContextRequest(BaseModel):
 
 
 class RetrievalWeights(BaseModel):
-    half_life_days: float
     candidate_pool: int
     chunk_weight: float
-    chunk_dedupe_similarity: float
+    # cosine at or above which a chunk restates a candidate memory and is dropped
+    dedupe_similarity: float
 
 
 class SessionContext(BaseModel):
@@ -62,22 +62,6 @@ def checkpoint_text(checkpoint: CheckpointRecord) -> str:
             *(f"next: {s}" for s in checkpoint.next_steps),
         ]
     )
-
-
-def _memory_candidates(
-    conn: Conn, vector: str, request: ContextRequest, limit: int
-) -> list[MemoryCandidateRow]:
-    with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
-        cur.execute(
-            "select id, type, scope, content, confidence, created_at, last_used_at,"
-            " 1 - (embedding <=> %(v)s::extensions.vector) as similarity"
-            " from public.memories where superseded_by is null and archived_at is null"
-            " and (scope = 'global' or (repo = %(repo)s"
-            "      and (scope = 'repo' or branch = %(branch)s)))"
-            " order by embedding <=> %(v)s::extensions.vector limit %(limit)s",
-            {"v": vector, "repo": request.repo, "branch": request.branch, "limit": limit},
-        )
-        return cur.fetchall()
 
 
 def _profile_entries(
@@ -108,14 +92,18 @@ def build_session_context(
     )
     vector = to_vector_literal(embedder.embed([query])[0])
     disputes = load_open_disputes(conn)
+    tq = text_query(conn, query)
     memory_rows = [
         row
-        for row in _memory_candidates(conn, vector, request, weights.candidate_pool)
+        for row in memory_candidates(
+            conn, vector, tq, request.repo, request.branch, weights.candidate_pool
+        )
         if row.id not in disputes.withheld
     ]
     chunk_rows = undreamt_chunks(
         conn,
         vector,
+        tq,
         request.repo,
         request.branch,
         [m.id for m in memory_rows],
@@ -135,14 +123,8 @@ def build_session_context(
         e.source_memory_id for e in packed_profile.items if e.source_memory_id is not None
     )
     ranked = merge_ranked(
-        rank_memories(memory_rows, now, weights.half_life_days),
-        chunk_items(
-            chunk_rows,
-            now,
-            weights.half_life_days,
-            weights.chunk_weight,
-            weights.chunk_dedupe_similarity,
-        ),
+        rank_memories(memory_rows),
+        chunk_items(chunk_rows, weights.chunk_weight, weights.dedupe_similarity),
         request.k,
         in_profile,
         disputes.disputed,

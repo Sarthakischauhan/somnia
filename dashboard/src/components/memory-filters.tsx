@@ -16,6 +16,8 @@ import { MEMORY_SCOPES, MEMORY_TYPES, type RepoBranch } from "@/lib/api/types";
 
 export interface MemoryFilterValues {
   q?: string;
+  sort?: string;
+  order?: string;
   repo?: string;
   branch?: string;
   type?: string;
@@ -26,7 +28,7 @@ export interface MemoryFilterValues {
 
 export const ANY_FILTER = "__any__";
 
-function FilterSelect(props: {
+export function FilterSelect(props: {
   label: string;
   value: string | undefined;
   options: readonly string[];
@@ -40,7 +42,7 @@ function FilterSelect(props: {
         onValueChange={(value) => props.onChange(!value || value === ANY_FILTER ? undefined : value)}
       >
         <SelectTrigger className="w-36">
-          <SelectValue placeholder="Any" />
+          <SelectValue>{(value: string | null) => (value && value !== ANY_FILTER ? value : "Any")}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ANY_FILTER}>Any</SelectItem>
@@ -55,7 +57,7 @@ function FilterSelect(props: {
   );
 }
 
-export function MemoryFilters({ values, repos }: { values: MemoryFilterValues; repos: RepoBranch[] }) {
+export function MemoryFilters({ values, repos, size }: { values: MemoryFilterValues; repos: RepoBranch[]; size?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState(values.q ?? "");
   const appliedQuery = values.q ?? "";
@@ -69,6 +71,8 @@ export function MemoryFilters({ values, repos }: { values: MemoryFilterValues; r
       if (typeof value === "string" && value) params.set(key, value);
       if (value === true) params.set(key, "true");
     }
+    // Keep the page size; a filter change drops page, so it starts again at page 1.
+    if (size) params.set("size", size);
     const queryString = params.toString();
     router.replace(queryString ? `/memories?${queryString}` : "/memories");
   }

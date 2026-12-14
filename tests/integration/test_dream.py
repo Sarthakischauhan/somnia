@@ -209,8 +209,8 @@ def test_scheduled_run_writes_one_row_per_user_and_rls_hides_others(
     assert row is not None
     assert row[0] == 0
 
-    a_view = client.get("/v1/admin/dream-runs", headers=device.headers).json()
-    b_view = client.get("/v1/admin/dream-runs", headers=other.headers).json()
+    a_view = client.get("/v1/admin/dream-runs", headers=device.headers).json()["items"]
+    b_view = client.get("/v1/admin/dream-runs", headers=other.headers).json()["items"]
     assert [(r["sessions_processed"], r["user_id"]) for r in a_view] == [(2, str(device.user_id))]
     assert [(r["sessions_processed"], r["user_id"]) for r in b_view] == [(1, str(other.user_id))]
     assert {r["id"] for r in a_view}.isdisjoint({r["id"] for r in b_view})
@@ -243,7 +243,7 @@ def test_global_cron_request_fans_out_per_user_and_marker_has_no_stats(
     ).fetchone()
     assert mark == ("succeeded", None, 0, 0)
     for d in (device, other):
-        seen = client.get("/v1/admin/dream-runs", headers=d.headers).json()
+        seen = client.get("/v1/admin/dream-runs", headers=d.headers).json()["items"]
         assert [r["user_id"] for r in seen] == [str(d.user_id)]
     import psycopg
 
@@ -271,7 +271,7 @@ def test_run_timestamps_are_wall_clock_not_logical_now(
     assert (finished - started).total_seconds() > 0
     assert logical_now == logical
     assert abs((db_now - finished).total_seconds()) < 60
-    body = client.get("/v1/admin/dream-runs", headers=device.headers).json()[0]
+    body = client.get("/v1/admin/dream-runs", headers=device.headers).json()["items"][0]
     assert body["finished_at"] >= body["started_at"]
     assert body["logical_now"] is not None
 

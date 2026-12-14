@@ -49,14 +49,24 @@ class DreamSchedule(BaseModel):
     pending_requests: int
 
 
-def list_dream_runs(conn: Conn, limit: int) -> list[DreamRunRecord]:
+class DreamRunPage(BaseModel):
+    """One page of dream runs, newest first, and the total number of runs."""
+
+    items: list[DreamRunRecord]
+    total: int
+
+
+def list_dream_runs(conn: Conn, limit: int, offset: int = 0) -> DreamRunPage:
+    """The caller dream runs, newest first (id breaks ties), one page at a time."""
     with conn.cursor(row_factory=class_row(DreamRunRecord)) as cur:
         cur.execute(
             "select " + _COLUMNS + " from public.dream_runs"
-            " order by requested_at desc, id limit %s",
-            (limit,),
+            " order by requested_at desc, id limit %s offset %s",
+            (limit, offset),
         )
-        return cur.fetchall()
+        items = cur.fetchall()
+    row = conn.execute("select count(*) from public.dream_runs").fetchone()
+    return DreamRunPage(items=items, total=int(row[0]) if row else 0)
 
 
 def request_dream(conn: Conn) -> DreamRunRecord:
@@ -73,7 +83,7 @@ def request_dream(conn: Conn) -> DreamRunRecord:
 
 def dream_schedule(conn: Conn, worker_interval_s: float) -> DreamSchedule:
     cron = conn.execute("select public.somnia_dream_cron_schedule()").fetchone()
-    runs = list_dream_runs(conn, 1)
+    runs = list_dream_runs(conn, 1).items
     stats = conn.execute(
         "select max(finished_at) filter (where status = 'succeeded'),"
         " count(*) filter (where status = 'requested') from public.dream_runs"

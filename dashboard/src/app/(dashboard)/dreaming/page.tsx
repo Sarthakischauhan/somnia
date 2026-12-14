@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+
+import { Pager } from "@/components/data-table/pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +15,7 @@ import {
 import { runDreamNow } from "@/lib/actions";
 import { type DreamRun, somnia, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatDuration } from "@/lib/format";
+import { clampPage, keepParams, readPaging, type Search } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
 
@@ -37,13 +41,21 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default async function DreamingPage() {
+export default async function DreamingPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const params = await searchParams;
+  const paging = readPaging(params);
   const api = await somnia();
   const [runs, schedule] = await Promise.all([
-    api.GET("/v1/dream-runs", { params: { query: { limit: 50 } } }).then(unwrap),
+    api.GET("/v1/dream-runs", { params: { query: { limit: paging.size, offset: paging.offset } } }).then(unwrap),
     api.GET("/v1/dream-schedule").then(unwrap),
   ]);
   const hours = schedule.worker_interval_s / 3600;
+  const shown = clampPage(paging, runs.total);
+  if (shown.page !== paging.page) {
+    const last = new URLSearchParams(keepParams(params, ["page"]));
+    if (shown.page > 1) last.set("page", String(shown.page));
+    redirect(last.size ? "/dreaming?" + last.toString() : "/dreaming");
+  }
 
   return (
     <div className="space-y-6">
@@ -87,7 +99,7 @@ export default async function DreamingPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {runs.map((run) => (
+          {runs.items.map((run) => (
             <TableRow key={run.id}>
               <TableCell>{formatDateTime(run.requested_at)}</TableCell>
               <TableCell>{run.trigger}</TableCell>
@@ -106,7 +118,7 @@ export default async function DreamingPage() {
               </TableCell>
             </TableRow>
           ))}
-          {runs.length === 0 && (
+          {runs.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={9} className="text-center text-muted-foreground">
                 No dream runs yet.
@@ -115,6 +127,7 @@ export default async function DreamingPage() {
           )}
         </TableBody>
       </Table>
+      <Pager path="/dreaming" params={keepParams(params)} page={shown.page} size={shown.size} total={runs.total} />
     </div>
   );
 }

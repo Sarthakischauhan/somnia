@@ -32,7 +32,7 @@ def _client_context(query: str | None, token_budget: int, k: int, *, with_checkp
 
 
 def search_memory(query: str, k: int = 8, token_budget: int = 1500) -> str:
-    """Search somnia memory for this repo and branch (vector search + recency ranking)."""
+    """Search somnia memory for this repo and branch (vector and full-text search)."""
     return _client_context(query, token_budget, k, with_checkpoint=False)
 
 

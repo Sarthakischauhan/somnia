@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+
+import { Pager } from "@/components/data-table/pager";
 import { ResumeHandoff } from "@/components/resume-handoff";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,17 +12,88 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { somnia, unwrap } from "@/lib/api/client";
+import { type Checkpoint, somnia, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
+import { clampPage, keepParams, readPaging, type Search } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
 
-export default async function SessionsPage() {
+function CheckpointCard({ cp }: { cp: Checkpoint }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-start justify-between gap-2 text-base">
+          <span className="break-all">{cp.repo}</span>
+          <Badge variant="outline" className="font-mono">{cp.branch}</Badge>
+        </CardTitle>
+        <CardDescription>
+          {cp.source === "agent" ? "Agent checkpoint" : "Dream checkpoint"}
+          {" · "}{formatDateTime(cp.created_at)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <div>
+          <h2 className="font-medium">{cp.goal}</h2>
+          <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
+            {cp.state}
+          </p>
+        </div>
+        {cp.next_steps.length > 0 && (
+          <div>
+            <h3 className="font-medium">Next steps</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+              {cp.next_steps.map((step, index) => <li key={index}>{step}</li>)}
+            </ul>
+          </div>
+        )}
+        {cp.files_touched.length > 0 && (
+          <div>
+            <h3 className="font-medium">Files touched</h3>
+            <ul className="mt-1 space-y-1 break-all font-mono text-xs text-muted-foreground">
+              {cp.files_touched.map((file, index) => <li key={index}>{file}</li>)}
+            </ul>
+          </div>
+        )}
+        <div className="space-y-2 border-t pt-3">
+          {cp.git_ref && (
+            <p className="text-xs text-muted-foreground">
+              Git ref <code>{cp.git_ref}</code>{cp.pushed ? " · pushed" : ""}
+            </p>
+          )}
+          {!cp.pushed && (
+            <p className="text-xs text-muted-foreground">
+              If changes are local, use the original worktree or transfer the changes first.
+            </p>
+          )}
+          {cp.status === "open" && <ResumeHandoff />}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default async function SessionsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const params = await searchParams;
+  const cpPaging = readPaging(params);
+  const taskPaging = readPaging(params, "t");
   const api = await somnia();
-  const [checkpoints, queue] = await Promise.all([
-    api.GET("/v1/checkpoints/latest").then(unwrap),
-    api.GET("/v1/tasks", { params: { query: { limit: 50 } } }).then(unwrap),
+  const [checkpointPage, queue] = await Promise.all([
+    api
+      .GET("/v1/checkpoints/latest", { params: { query: { limit: cpPaging.size, offset: cpPaging.offset } } })
+      .then(unwrap),
+    api
+      .GET("/v1/tasks", { params: { query: { limit: taskPaging.size, offset: taskPaging.offset } } })
+      .then(unwrap),
   ]);
+  const cpShown = clampPage(cpPaging, checkpointPage.total);
+  const taskShown = clampPage(taskPaging, queue.total);
+  if (cpShown.page !== cpPaging.page || taskShown.page !== taskPaging.page) {
+    const fixed = new URLSearchParams(keepParams(params, ["page", "tpage"]));
+    if (cpShown.page > 1) fixed.set("page", String(cpShown.page));
+    if (taskShown.page > 1) fixed.set("tpage", String(taskShown.page));
+    redirect(fixed.size ? "/sessions?" + fixed.toString() : "/sessions");
+  }
+  const checkpoints = checkpointPage.items;
   const counts = [
     ["Queued", queue.counts.queued],
     ["Running", queue.counts.running],
@@ -38,58 +112,11 @@ export default async function SessionsPage() {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {checkpoints.map((cp) => (
-            <Card key={cp.id}>
-              <CardHeader>
-                <CardTitle className="flex flex-wrap items-start justify-between gap-2 text-base">
-                  <span className="break-all">{cp.repo}</span>
-                  <Badge variant="outline" className="font-mono">{cp.branch}</Badge>
-                </CardTitle>
-                <CardDescription>
-                  {cp.source === "agent" ? "Agent checkpoint" : "Dream checkpoint"}
-                  {" · "}{formatDateTime(cp.created_at)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 text-sm">
-                <div>
-                  <h2 className="font-medium">{cp.goal}</h2>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
-                    {cp.state}
-                  </p>
-                </div>
-                {cp.next_steps.length > 0 && (
-                  <div>
-                    <h3 className="font-medium">Next steps</h3>
-                    <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                      {cp.next_steps.map((step, index) => <li key={index}>{step}</li>)}
-                    </ul>
-                  </div>
-                )}
-                {cp.files_touched.length > 0 && (
-                  <div>
-                    <h3 className="font-medium">Files touched</h3>
-                    <ul className="mt-1 space-y-1 break-all font-mono text-xs text-muted-foreground">
-                      {cp.files_touched.map((file, index) => <li key={index}>{file}</li>)}
-                    </ul>
-                  </div>
-                )}
-                <div className="space-y-2 border-t pt-3">
-                  {cp.git_ref && (
-                    <p className="text-xs text-muted-foreground">
-                      Git ref <code>{cp.git_ref}</code>{cp.pushed ? " · pushed" : ""}
-                    </p>
-                  )}
-                  {!cp.pushed && (
-                    <p className="text-xs text-muted-foreground">
-                      If changes are local, use the original worktree or transfer the changes first.
-                    </p>
-                  )}
-                  {cp.status === "open" && <ResumeHandoff />}
-                </div>
-              </CardContent>
-            </Card>
+            <CheckpointCard key={cp.id} cp={cp} />
           ))}
           {checkpoints.length === 0 && <p className="text-sm text-muted-foreground">No checkpoints yet.</p>}
         </div>
+        <Pager path="/sessions" params={keepParams(params)} page={cpShown.page} size={cpShown.size} total={checkpointPage.total} />
       </section>
 
       <section className="space-y-4">
@@ -140,6 +167,7 @@ export default async function SessionsPage() {
             )}
           </TableBody>
         </Table>
+        <Pager path="/sessions" params={keepParams(params)} page={taskShown.page} size={taskShown.size} total={queue.total} prefix="t" />
       </section>
     </div>
   );

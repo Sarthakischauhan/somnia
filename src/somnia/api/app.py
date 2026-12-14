@@ -10,6 +10,7 @@ from psycopg import Error
 from psycopg_pool import ConnectionPool
 
 from somnia.api.auth import scoped_dependency, user_database_dependency
+from somnia.api.routes.curation import build_curation_router
 from somnia.api.routes.ingestion import build_ingestion_router
 from somnia.api.routes.memories import build_management_router
 from somnia.api.routes.retrieval import build_context_router, utc_now
@@ -62,6 +63,9 @@ def create_app(
     management = build_management_router(user_db, settings)
     app.include_router(management, prefix="/v1")
     app.include_router(management, prefix="/v1/admin", include_in_schema=False)
+    curation = build_curation_router(user_db, embedder)
+    app.include_router(curation, prefix="/v1")
+    app.include_router(curation, prefix="/v1/admin", include_in_schema=False)
     app.include_router(build_context_router(user_db, embedder, settings, clock))
 
     @app.get("/healthz", tags=["ops"])

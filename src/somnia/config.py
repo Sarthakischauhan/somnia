@@ -28,7 +28,6 @@ class ApiSettings(BaseSettings):
     supabase_url: AnyHttpUrl | None = None
     supabase_publishable_key: SecretStr | None = None
     pool_max_size: int = Field(default=10, ge=1)
-    recency_half_life_days: float = Field(default=30.0, gt=0)
     default_token_budget: int = Field(default=2000, ge=1)
     token_encoding: TokenEncoding = "o200k_base"
     dream_interval_s: float = Field(default=3600.0, gt=0)  # shown in the admin UI

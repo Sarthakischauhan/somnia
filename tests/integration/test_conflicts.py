@@ -97,7 +97,7 @@ def test_flagged_conflict_is_listed_and_resolved_via_admin_api(
 
     listed = client.get("/v1/admin/conflicts", headers=device.headers)
     assert listed.status_code == 200, listed.text
-    (view,) = listed.json()
+    (view,) = listed.json()["items"]
     conflict = view["conflict"]
     assert (conflict["outcome"], conflict["status"], conflict["session_id"]) == (
         "flagged",
@@ -112,7 +112,7 @@ def test_flagged_conflict_is_listed_and_resolved_via_admin_api(
     assert run == (1,)
 
     other = make_device(service_conn, "user-b")
-    assert client.get("/v1/admin/conflicts", headers=other.headers).json() == []
+    assert client.get("/v1/admin/conflicts", headers=other.headers).json()["items"] == []
     stolen = client.post(
         f"/v1/admin/conflicts/{conflict['id']}/resolve",
         headers=other.headers,
@@ -140,10 +140,10 @@ def test_flagged_conflict_is_listed_and_resolved_via_admin_api(
         json={"resolution": "keep_existing"},
     )
     assert again.status_code == 409
-    assert client.get("/v1/admin/conflicts", headers=device.headers).json() == []
+    assert client.get("/v1/admin/conflicts", headers=device.headers).json()["items"] == []
     history = client.get(
         "/v1/admin/conflicts", headers=device.headers, params={"status": "resolved"}
-    ).json()
+    ).json()["items"]
     assert [h["conflict"]["resolution"] for h in history] == ["keep_candidate"]
 
 
@@ -159,7 +159,7 @@ def test_other_resolutions(
     superseded: str | None,
 ) -> None:
     _teach(client, device, service_conn, "the cache is shared", "the cache is not shared")
-    (view,) = client.get("/v1/admin/conflicts", headers=device.headers).json()
+    (view,) = client.get("/v1/admin/conflicts", headers=device.headers).json()["items"]
     body = client.post(
         f"/v1/admin/conflicts/{view['conflict']['id']}/resolve",
         headers=device.headers,
@@ -209,7 +209,7 @@ def test_open_flag_serves_only_newer_memory_marked_disputed(
     assert "deploys use fly.io" not in served
     assert served["deploys do not use fly.io"] is True
 
-    (view,) = client.get("/v1/admin/conflicts", headers=device.headers).json()
+    (view,) = client.get("/v1/admin/conflicts", headers=device.headers).json()["items"]
     resolved = client.post(
         f"/v1/admin/conflicts/{view['conflict']['id']}/resolve",
         headers=device.headers,

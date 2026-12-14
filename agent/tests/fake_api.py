@@ -62,7 +62,6 @@ def context_body() -> dict[str, JsonValue]:
                 "content": "Tests need SOMNIA_TEST_DATABASE_URL.",
                 "confidence": 0.9,
                 "similarity": 0.8,
-                "recency": 1.0,
                 "score": 0.8,
             },
             {
@@ -72,7 +71,6 @@ def context_body() -> dict[str, JsonValue]:
                 "content": INJECTION,
                 "confidence": 0.5,
                 "similarity": 0.5,
-                "recency": 1.0,
                 "score": 0.4,
             },
             {
@@ -83,7 +81,6 @@ def context_body() -> dict[str, JsonValue]:
                 "content": "[message:user] try the staging deploy",
                 "confidence": 0.5,
                 "similarity": 0.6,
-                "recency": 1.0,
                 "score": 0.3,
                 "session_id": "00000000-0000-0000-0000-000000000009",
             },
