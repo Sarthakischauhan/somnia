@@ -1,7 +1,7 @@
 """Typed settings. API and worker settings are separate classes so the API
 process can never be configured with the service-role database URL."""
 
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -50,6 +50,18 @@ class DreamPolicy(BaseModel):
     decay_after_days: float = Field(default=14.0, gt=0)
     decay_factor: float = Field(default=0.9, gt=0, le=1)
     min_confidence: float = Field(default=0.05, ge=0, le=1)
+    # pipeline: the single-turn summarize / reconcile / classify calls. agent: one dream
+    # agent run per user. pipeline stays the default until a real-model eval shows the
+    # agent better (scripts/eval_dream.py).
+    dream_mode: Literal["pipeline", "agent"] = "pipeline"
+    agent_model: str | None = None  # None: the chat model (SOMNIA_CHAT_MODEL)
+    agent_reasoning_effort: str | None = "low"  # a Core AI level: off, low, medium, high
+    # Proposed bounds per user run, from measured eval runs; see the PR for the numbers.
+    agent_max_turns: int = Field(default=8, ge=1)
+    agent_max_tool_calls: int = Field(default=40, ge=1)
+    agent_max_runtime_s: float = Field(default=180.0, gt=0)
+    agent_max_tokens: int = Field(default=200_000, ge=1)
+    agent_brief_memories: int = Field(default=60, ge=0)  # changed memories in the brief
 
 
 class WorkerSettings(BaseSettings, DreamPolicy):

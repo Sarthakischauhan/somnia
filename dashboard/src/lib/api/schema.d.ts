@@ -734,12 +734,24 @@ export interface components {
         };
         /** DreamRunRecord */
         DreamRunRecord: {
+            /** Actions Applied */
+            actions_applied: number | null;
+            /** Actions Rejected */
+            actions_rejected: number | null;
+            /** Agent Tokens */
+            agent_tokens: number | null;
+            /** Agent Tool Calls */
+            agent_tool_calls: number | null;
+            /** Agent Turns */
+            agent_turns: number | null;
             /** Checkpoints Created */
             checkpoints_created: number;
             /** Coalesced */
             coalesced: number;
             /** Conflicts Flagged */
             conflicts_flagged: number;
+            /** Dream Mode */
+            dream_mode: ("pipeline" | "agent") | null;
             /** Error */
             error: string | null;
             /** Finished At */

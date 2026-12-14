@@ -11,6 +11,7 @@ import psycopg
 
 from somnia.config import ProviderSettings, WorkerSettings
 from somnia.db.client import Conn
+from somnia.dream.agent import DreamAgent
 from somnia.ingestion.pipeline import process_pending_events
 from somnia.memory.dreaming import run_dream
 from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
@@ -34,7 +35,12 @@ def _cost_limit_reached(conn: Conn) -> bool:
 
 
 def _tick(
-    conn: Conn, settings: WorkerSettings, llm: Llm, embedder: Embedder, dream_due: bool
+    conn: Conn,
+    settings: WorkerSettings,
+    llm: Llm,
+    embedder: Embedder,
+    dream_due: bool,
+    agent: DreamAgent | None = None,
 ) -> int:
     if _cost_limit_reached(conn):
         return 0
@@ -52,12 +58,14 @@ def _tick(
         requested = claim_requested_run(conn)
     if requested is not None:
         try:
-            run_dream(conn, llm, embedder, settings, datetime.now(UTC), run_id=requested)
+            run_dream(
+                conn, llm, embedder, settings, datetime.now(UTC), run_id=requested, agent=agent
+            )
         except Exception as exc:
             retry_run(conn, requested, type(exc).__name__)
             log.warning("dream %s failed (%s)", requested, type(exc).__name__)
     if requested is None and dream_due:
-        run_dream(conn, llm, embedder, settings, datetime.now(UTC))
+        run_dream(conn, llm, embedder, settings, datetime.now(UTC), agent=agent)
     return ingested
 
 
@@ -77,6 +85,8 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop)
     with embedding_client(provider) as client, SymphonyLlm(provider) as llm:
         embedder = OpenAiEmbedder(client, provider.embedding_model)
+        agent = DreamAgent(llm, settings) if settings.dream_mode == "agent" else None
+        log.info("dream mode: %s", settings.dream_mode)
         last_dream = float("-inf")
         while not stopped.is_set():
             try:
@@ -88,11 +98,11 @@ def main() -> None:
                     while not stopped.is_set():
                         due = time.monotonic() - last_dream >= settings.dream_interval_s
                         if args.once:
-                            if not _tick(conn, settings, llm, embedder, dream_due=False):
-                                _tick(conn, settings, llm, embedder, dream_due=True)
+                            if not _tick(conn, settings, llm, embedder, False, agent):
+                                _tick(conn, settings, llm, embedder, True, agent)
                                 return
                             continue
-                        ingested = _tick(conn, settings, llm, embedder, dream_due=due)
+                        ingested = _tick(conn, settings, llm, embedder, due, agent)
                         if _cost_limit_reached(conn):
                             return
                         if due:

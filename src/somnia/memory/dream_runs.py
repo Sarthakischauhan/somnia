@@ -13,7 +13,8 @@ _COLUMNS = (
     "id, user_id, trigger, status, requested_at, started_at, finished_at, sessions_processed,"
     " checkpoints_created, memories_added, memories_merged, memories_superseded,"
     " memories_decayed, error, parent_run_id, logical_now, repo, coalesced,"
-    " conflicts_flagged, memories_coexisting, profile_entries_changed"
+    " conflicts_flagged, memories_coexisting, profile_entries_changed, dream_mode,"
+    " agent_turns, agent_tool_calls, agent_tokens, actions_applied, actions_rejected"
 )
 
 
@@ -39,6 +40,12 @@ class DreamRunRecord(BaseModel):
     conflicts_flagged: int
     memories_coexisting: int
     profile_entries_changed: int
+    dream_mode: Literal["pipeline", "agent"] | None
+    agent_turns: int | None
+    agent_tool_calls: int | None
+    agent_tokens: int | None
+    actions_applied: int | None
+    actions_rejected: int | None
 
 
 class DreamSchedule(BaseModel):
