@@ -19,7 +19,7 @@ docs are at `/docs`.
 
 `GET /v1/context` responds with `checkpoint`, `token_budget`, `token_encoding`,
 `tokens_used`, and `dropped`. Each memory has `id`, `type`, `scope`, `content`,
-`confidence`, `similarity`, `recency`, and `score`.
+`confidence`, `similarity`, and `score` (the fused relevance; first in both lists is 1.0).
 
 Event kinds and payloads:
 

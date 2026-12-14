@@ -36,7 +36,7 @@ changes before switching machines.
    checkpoint, and adds, merges, or supersedes memories. Idle memories decay. Rows are not
    hard-deleted.
 5. `GET /v1/context` returns the open checkpoint plus the memories that fit `token_budget`,
-   ranked by similarity, confidence, and recency. Tracked open tasks are included independently of ranking.
+   ranked by fused vector and full-text relevance. Tracked open tasks are included independently of ranking.
 
 ## Architecture
 
@@ -129,9 +129,8 @@ completes the task.
 ### Retrieval
 
 `GET /v1/context` returns the latest open checkpoint for the repo and branch, plus memories
-ranked by hybrid vector + full-text fusion with bounded confidence and recency priors (see
-[Ranking](#project-profiles-triggers-hybrid-retrieval-conflicts)). Age for recency counts
-from `last_used_at`, or from `created_at` when the memory has not been used. Each ranked
+ranked by hybrid vector + full-text fusion (see
+[Ranking](#project-profiles-triggers-hybrid-retrieval-conflicts)). Each ranked
 list takes `k × candidate_pool_factor` candidates from an exact scan of the caller's scope.
 
 Tokens are counted with tiktoken using the configured encoding (`SOMNIA_TOKEN_ENCODING`:
@@ -171,7 +170,7 @@ and `finished_at`, and the `logical_now` used for decay.
 | **Python 3.12 + FastAPI** | Decided for the project. FastAPI derives validation and OpenAPI docs from type hints. |
 | **Pydantic v2** | One typed model per request, response, and DB row (`class_row`). Discriminated unions for event kinds. |
 | **psycopg 3 + psycopg-pool** | Typed Postgres driver. `SET LOCAL ROLE` and claims per transaction for RLS. `SKIP LOCKED` queues. No ORM: the SQL (vector ops, RLS, upserts) is the point. |
-| **pgvector (HNSW, cosine) + Postgres full-text** | Embeddings and a stored english `tsvector` live next to the data they describe. RLS applies to them too. |
+| **pgvector (HNSW, cosine) + Postgres full-text** | Embeddings and the text that is searched live next to the data they describe. RLS applies to them too. |
 | **uv, ruff, mypy `--strict`, pytest** | Fast reproducible env (`uv.lock`), one linter and formatter, strict typing with the pydantic plugin, tests against a real database. |
 
 Code rules: small modules named for one job, no `utils`, no `getattr` or `hasattr`, and
@@ -236,20 +235,22 @@ A partial unique index keeps one pending dream per (user, repo). Later triggers 
 run queued or running. A repo run consolidates and re-profiles only that repo.
 
 **Ranking.** Memory candidates are the union of the exact cosine top-N and the full-text top-N
-(stored english `tsvector`, OR of the query's stemmed terms) over the caller's scope. The two
-ranks are fused with reciprocal rank fusion (k = 60), normalised so first in both lists is
-1.0. Rank fusion is used instead of a weighted sum because cosine and `ts_rank_cd` are on
-unrelated scales. Confidence and recency are bounded priors: each maps into [0.5, 1], so they
-reorder close results but never erase an old, still-true convention. A memory whose cosine to a
-better-ranked returned memory is at least `SOMNIA_CHUNK_DEDUPE_SIMILARITY` (0.9) is dropped
-as a restatement. `scripts/eval_retrieval.py` scores this offline (recall@1/3/5/10, MRR@10)
+(`ts_rank_cd` over `to_tsvector('english', content)`, OR of the query's stemmed terms)
+over the caller's scope. The two ranks are fused with reciprocal rank fusion (k = 60),
+normalised so first in both lists is 1.0. Rank fusion is used instead of a weighted sum because
+cosine and `ts_rank_cd` are on unrelated scales. Nothing else scales the score: confidence and
+age used to multiply it, but on a rank-fused score a multiplier outweighs the rank difference,
+so a fresh weak match beat an old strong one. Staleness is handled by dreaming (decay lowers
+confidence, the reconciler supersedes outdated facts); confidence only breaks exact ties.
+Memories are not deduped against each other at read time: two active memories that are close
+but distinct were kept apart by the reconciler. `scripts/eval_retrieval.py` scores this offline (recall@1/3/5/10, MRR@10)
 on `benchmarks/retrieval/fixture.json`, and `scripts/bench_retrieval_latency.py` measures
 latency on a seeded database.
 
 **Hybrid retrieval.** Chunks of events past their session's dream watermark are ranked with
 memories, so a session's new context is searchable before the next dream. They go through
-the same two ranked lists, and `SOMNIA_CHUNK_WEIGHT` (0.5) stands in for the confidence prior. A chunk is dropped when a candidate memory
-is at least `SOMNIA_CHUNK_DEDUPE_SIMILARITY` (0.9) similar to it. Each item says
+the same two ranked lists, with the fused score scaled by `SOMNIA_CHUNK_WEIGHT` (0.5) so they rank
+below memories. A chunk is dropped when a candidate memory is at least `SOMNIA_CHUNK_DEDUPE_SIMILARITY` (0.9) similar to it. Each item says
 `source: "memory" | "chunk"`.
 
 **Contradictions.** When a candidate memory is close to an existing one, the provider's typed
