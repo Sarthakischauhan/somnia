@@ -241,10 +241,22 @@ def call(method: str, path: str, body: object | None = None) -> dict:
 
 
 session = call("POST", "/v1/sessions", {"repo": "acme/api", "branch": "main"})
-call("POST", f"/v1/sessions/{session['id']}/events", {"events": [
-    {"seq": 1, "kind": "message",
-     "payload": {"role": "user", "content": "convention: every endpoint is versioned under /v1"}},
-]})
+call(
+    "POST",
+    f"/v1/sessions/{session['id']}/events",
+    {
+        "events": [
+            {
+                "seq": 1,
+                "kind": "message",
+                "payload": {
+                    "role": "user",
+                    "content": "convention: every endpoint is versioned under /v1",
+                },
+            },
+        ]
+    },
+)
 context = call("GET", "/v1/context?repo=acme/api&branch=main&token_budget=600")
 for entry in context["profile"]["entries"] if context["profile"] else []:
     print(entry["section"], "-", entry["content"])
