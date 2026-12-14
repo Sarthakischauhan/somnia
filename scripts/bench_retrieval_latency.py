@@ -2,8 +2,9 @@
 
 Seeds deterministic synthetic memories and chunks for many users, then times GET /v1/context
 for one user through the in-process API (device token auth + RLS, FakeEmbedder vectors).
-With --explain, the database also logs EXPLAIN ANALYZE for one extra request through
-auto_explain (server log, needs superuser), after timing so logging never skews the numbers.
+With --explain, the database also logs EXPLAIN ANALYZE for two extra requests (a multi-word
+query and a single-keyword one) through auto_explain (server log, needs superuser), after
+timing so logging never skews the numbers.
 
     uv run python -m scripts.bench_retrieval_latency --output latency.json
 """
@@ -177,7 +178,8 @@ def run(service: str, api: str, shape: BenchShape, explain: bool) -> LatencyRepo
             conn.execute(f'alter database "{db}" set auto_explain.log_min_duration = 0')
             conn.execute(f'alter database "{db}" set auto_explain.log_analyze = on')
             conn.execute(f'alter database "{db}" set auto_explain.log_buffers = on')
-            _time_requests(api, target, target_repos[0], queries[:1], shape)
+            # One multi-word query (the timed shape) and one single-keyword lookup.
+            _time_requests(api, target, target_repos[0], [queries[0], words[0]], shape)
     return LatencyReport(
         shape=shape,
         memories=int(str(counts[0])),

@@ -1,17 +1,14 @@
--- Hybrid retrieval: full-text index and scope-indexable candidate scans.
+-- Hybrid retrieval: scope-indexable candidate scans (and why there is no full-text index).
 --
--- 1. Full-text search for the hybrid (vector + FTS) memory path. A stored generated tsvector
---    keeps the expression in one place (queries and the index can never drift apart) and
---    avoids re-parsing content per query. The GIN index is partial on active rows, the
---    only rows retrieval reads. Adding a stored column rewrites public.memories once.
---    Chunks get no column: retrieval only ranks the caller's undreamt chunks on one
---    branch (a small set bounded by the dream trigger), so it parses them on the fly
---    instead of rewriting the append-heavy chunks table.
-alter table public.memories
-    add column content_tsv tsvector
-        generated always as (to_tsvector('english'::regconfig, content)) stored;
-create index memories_content_tsv_idx on public.memories using gin (content_tsv)
-    where superseded_by is null and archived_at is null;
+-- 1. Full-text search needs no new column and no index here. A stored generated tsvector column
+--    would rewrite public.memories and every index on it (HNSW included) under an ACCESS
+--    EXCLUSIVE lock, and an expression GIN index on to_tsvector('english', content) was
+--    measured and cannot serve retrieval: the API runs as a role subject to row-level security,
+--    and the @@ operator is not leakproof, so Postgres will not use it as an index condition
+--    below the policy's user_id qual (service role: 0.02 ms through the index; the same query as the
+--    API role on a 20,000-memory repo: 212 ms, a scope-index scan that re-evaluates
+--    to_tsvector for every row). The index would only cost writes, so it is not created.
+--    See the PR for the EXPLAIN output.
 
 -- 2. Scope filters. Retrieval reads one user's active memories for (repo, branch) plus that
 --    user's global memories. The repo/branch half uses memories_active_idx
@@ -21,7 +18,7 @@ create index memories_global_active_idx on public.memories (user_id)
     where scope = 'global' and superseded_by is null and archived_at is null;
 
 -- 3. Vector index: HNSW is kept (m = 16, ef_construction = 64, pgvector's defaults, already
---    built by the core schema). IVFFlat would need representative rows at build time to
---    train its lists and a rebuild as the table grows from empty; HNSW is incremental.
---    Candidate scans are exact over the caller's scope (see somnia.memory.candidates), so
---    filtered HNSW scans can no longer return fewer rows than requested.
+--    built by the core schema). IVFFlat would need representative rows at build time to train its
+--    lists and a rebuild as the table grows from empty; HNSW is incremental. Retrieval and
+--    similar-memory lookups scan the caller's scope exactly (see somnia.memory.candidates), so
+--    HNSW now serves only the dream-time nearest-neighbour lookups (nearest_active).

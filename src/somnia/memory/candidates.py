@@ -3,9 +3,11 @@
 Both lists are computed over the caller's scope only (RLS user, plus repo/branch or global).
 The vector list is an exact scan of that scope (a materialized CTE fed by the scope's B-tree
 partial indexes), never a filtered HNSW scan, which can run out of neighbours on other users,
-repos or branches and return fewer rows than asked. The full-text list uses the partial GIN
-index on memories.content_tsv when the planner finds it selective. A cosine <= 0 is not
-similarity, so such rows get no vector rank.
+repos or branches and return fewer rows than asked. HNSW only serves the dream-time nearest
+neighbour lookups. The full-text list evaluates to_tsvector('english', content) over the same
+scope rows; there is no full-text index, because a GIN index on that expression can never serve
+this query under RLS (see migration 12). A cosine <= 0 is not similarity, so such rows get no
+vector rank.
 
 Free text becomes an OR of its stemmed english lexemes: an AND (plainto/websearch) query
 would only match memories containing every word of a natural-language question.
@@ -21,11 +23,8 @@ from pydantic import BaseModel
 from somnia.db.client import Conn
 from somnia.memory.ranking import MemoryCandidateRow
 
-_QUERY_CTE = (
-    "q as materialized (select %(v)s::extensions.vector as v, to_tsquery('simple', ("
-    "  select string_agg(quote_literal(lexeme), ' | ')"
-    "  from unnest(tsvector_to_array(to_tsvector('english', %(text)s))) lexeme)) as tq)"
-)
+_TSV = "to_tsvector('english'::regconfig, {alias}.content)"
+_TSQUERY = "%(tq)s::tsquery"
 _ACTIVE = "m.superseded_by is null and m.archived_at is null"
 _REPO_SCOPE = (
     f"{_ACTIVE} and m.scope <> 'global' and m.repo = %(repo)s"
@@ -33,30 +32,42 @@ _REPO_SCOPE = (
 )
 _GLOBAL_SCOPE = f"{_ACTIVE} and m.scope = 'global'"
 
+
+def text_query(conn: Conn, text: str) -> str | None:
+    """The tsquery text for free text: its stemmed lexemes OR-ed, None when it has none
+    (only stopwords)."""
+    row = conn.execute(
+        "select string_agg(quote_literal(lexeme), ' | ')"
+        " from unnest(tsvector_to_array(to_tsvector('english'::regconfig, %s))) lexeme",
+        (text,),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
 _MEMORY_SQL = f"""
-with {_QUERY_CTE},
-scoped as materialized (
-    select m.id, m.embedding <=> q.v as distance from public.memories m, q where {_REPO_SCOPE}
+with scoped as materialized (
+    select m.id, m.embedding <=> %(v)s::extensions.vector as distance
+    from public.memories m where {_REPO_SCOPE}
     union all
-    select m.id, m.embedding <=> q.v from public.memories m, q where {_GLOBAL_SCOPE}
+    select m.id, m.embedding <=> %(v)s::extensions.vector
+    from public.memories m where {_GLOBAL_SCOPE}
 ), vector_ranked as (
     select id, row_number() over (order by distance, id) as vector_rank
     from scoped where distance < 1 order by distance, id limit %(limit)s
 ), text_matches as (
-    select m.id, ts_rank_cd(m.content_tsv, q.tq) as text_score
-    from public.memories m, q where m.content_tsv @@ q.tq and {_REPO_SCOPE}
+    select m.id, ts_rank_cd({_TSV.format(alias="m")}, {_TSQUERY}) as text_score
+    from public.memories m where {_TSV.format(alias="m")} @@ {_TSQUERY} and {_REPO_SCOPE}
     union all
-    select m.id, ts_rank_cd(m.content_tsv, q.tq)
-    from public.memories m, q where m.content_tsv @@ q.tq and {_GLOBAL_SCOPE}
+    select m.id, ts_rank_cd({_TSV.format(alias="m")}, {_TSQUERY})
+    from public.memories m where {_TSV.format(alias="m")} @@ {_TSQUERY} and {_GLOBAL_SCOPE}
 ), text_ranked as (
     select id, row_number() over (order by text_score desc, id) as text_rank
     from text_matches order by text_score desc, id limit %(limit)s
 )
-select m.id, m.type, m.scope, m.content, m.confidence, m.created_at, m.last_used_at,
-       1 - (m.embedding <=> q.v) as similarity, v.vector_rank, t.text_rank
+select m.id, m.type, m.scope, m.content, m.confidence,
+       1 - (m.embedding <=> %(v)s::extensions.vector) as similarity, v.vector_rank, t.text_rank
 from (select id from vector_ranked union select id from text_ranked) c
 join public.memories m on m.id = c.id
-cross join q
 left join vector_ranked v on v.id = c.id
 left join text_ranked t on t.id = c.id
 order by coalesce(v.vector_rank, t.text_rank), m.id
@@ -70,12 +81,21 @@ def memory_candidates(
     with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
         cur.execute(
             _MEMORY_SQL,
-            {"v": vector, "text": text, "repo": repo, "branch": branch, "limit": limit},
+            {
+                "v": vector,
+                "tq": text_query(conn, text),
+                "repo": repo,
+                "branch": branch,
+                "limit": limit,
+            },
         )
         return cur.fetchall()
 
 
 class ChunkCandidateRow(BaseModel):
+    """An undreamt chunk with its ranks in the vector and full-text lists and its highest
+    cosine to the candidate memories (memory_overlap)."""
+
     id: int
     session_id: UUID
     content: str
@@ -86,17 +106,16 @@ class ChunkCandidateRow(BaseModel):
     memory_overlap: float
 
 
-_CHUNK_SQL = f"""
-with {_QUERY_CTE},
-eligible_events as materialized (
+_CHUNK_SQL = """
+with eligible_events as materialized (
     select e.id from public.events e join public.sessions s on s.id = e.session_id
     where s.repo = %(repo)s and s.branch = %(branch)s and not e.dreamed
 ), scored as materialized (
     select c.id, c.session_id, c.content, c.created_at, c.embedding,
-           c.embedding <=> q.v as distance,
-           to_tsvector('english', c.content) @@ q.tq as text_match,
-           ts_rank_cd(to_tsvector('english', c.content), q.tq) as text_score
-    from eligible_events e join public.chunks c on c.event_id = e.id cross join q
+           c.embedding <=> %(v)s::extensions.vector as distance,
+           to_tsvector('english'::regconfig, c.content) @@ %(tq)s::tsquery as text_match,
+           ts_rank_cd(to_tsvector('english'::regconfig, c.content), %(tq)s::tsquery) as text_score
+    from eligible_events e join public.chunks c on c.event_id = e.id
 ), ranked as (
     select s.*,
            case when distance < 1 then row_number() over (
@@ -130,7 +149,7 @@ def undreamt_chunks(
             _CHUNK_SQL,
             {
                 "v": vector,
-                "text": text,
+                "tq": text_query(conn, text),
                 "repo": repo,
                 "branch": branch,
                 "mids": list(memory_ids),
@@ -138,16 +157,3 @@ def undreamt_chunks(
             },
         )
         return cur.fetchall()
-
-
-def near_duplicate_pairs(
-    conn: Conn, memory_ids: Sequence[UUID], threshold: float
-) -> frozenset[tuple[UUID, UUID]]:
-    """Pairs (lower id, higher id) among the given memories whose cosine is >= threshold."""
-    rows = conn.execute(
-        "select a.id, b.id from public.memories a join public.memories b on a.id < b.id"
-        " where a.id = any(%(ids)s) and b.id = any(%(ids)s)"
-        " and 1 - (a.embedding <=> b.embedding) >= %(t)s",
-        {"ids": list(memory_ids), "t": threshold},
-    ).fetchall()
-    return frozenset((UUID(str(a)), UUID(str(b))) for a, b in rows)
