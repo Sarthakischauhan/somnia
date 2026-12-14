@@ -67,7 +67,8 @@ uv run somnia dream --user <auth.users id> [--repo owner/name] --dry-run
 ```
 
 Runs the agent and prints its tool calls, the plan, and what review would apply or reject.
-It writes nothing: no memories, no `dream_runs` row, no usage rows. Without `--dry-run` it
+It writes no memories and no `dream_runs` row, but it does record the model usage it spent
+(`model_usage` rows for the user, also when the run fails). Without `--dry-run` it
 runs one real dream for that user (`--mode` overrides `SOMNIA_DREAM_MODE`).
 
 ## Monitoring

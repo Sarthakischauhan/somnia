@@ -4,6 +4,7 @@ profile rebuild (classified by memory type, sections set by promote_to_learning)
 import json
 import logging
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from psycopg.rows import class_row
@@ -19,6 +20,7 @@ from somnia.memory.memory_store import decay_unused
 from somnia.memory.models import Embedder, ProfileSection
 from somnia.memory.profile_builder import SectionByType, profile_repos, rebuild_profile
 from somnia.memory.run_log import DreamCounts
+from somnia.memory.usage import flush_usage
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +97,24 @@ def propose(
     outcome = agent.propose(DreamTools(conn, user_id, embedder, repo), brief)
     review = review_plan(conn, user_id, outcome.plan, sessions, repo)
     return Proposal(sessions=sessions, brief=brief, outcome=outcome, review=review)
+
+
+def dry_run(
+    conn: Conn,
+    agent: DreamAgent,
+    embedder: Embedder,
+    policy: DreamPolicy,
+    user_id: UUID,
+    repo: str | None,
+) -> tuple[Proposal, Decimal]:
+    """propose() plus the model cost it spent, which is recorded as the user's usage even
+    when the run fails: a dry run writes nothing else."""
+    try:
+        proposal = propose(conn, agent, embedder, policy, user_id, repo)
+    finally:
+        cost = sum((call.cost_usd for call in agent.llm.calls), Decimal(0))
+        flush_usage(conn, user_id, embedder, agent.llm)
+    return proposal, cost
 
 
 def dream_user_with_agent(

@@ -16,7 +16,7 @@ from somnia.dream.agent import DreamAgent
 from somnia.dream.apply import apply_review
 from somnia.dream.plan import parse_plan
 from somnia.dream.review import review_plan
-from somnia.dream.run import pending_sessions, propose
+from somnia.dream.run import dry_run, pending_sessions, propose
 from somnia.dream.tools import DreamTools
 from somnia.memory.dreaming import run_dream
 from somnia.memory.inference import SymphonyLlm
@@ -241,14 +241,22 @@ def test_bound_stops_the_run_and_applies_nothing(
     assert after[4:] == before[4:]
 
 
-def test_dry_run_writes_nothing(service_conn: Conn, seeded: Seeded, llm: SymphonyLlm) -> None:
+def test_dry_run_writes_only_its_usage(
+    service_conn: Conn, seeded: Seeded, llm: SymphonyLlm
+) -> None:
+    user = seeded.users["main"]
     before = _counts(service_conn)
-    proposal = propose(
-        service_conn, DreamAgent(llm, POLICY), FakeEmbedder(), POLICY, seeded.users["main"], None
-    )
+    proposal, _ = dry_run(service_conn, DreamAgent(llm, POLICY), FakeEmbedder(), POLICY, user, None)
     assert proposal.review.actions
     assert proposal.outcome.steps
     assert _counts(service_conn) == before
+    usage = service_conn.execute(
+        "select sum(requests), sum(input_tokens + output_tokens) from public.model_usage"
+        " where user_id = %s",
+        (user,),
+    ).fetchone()
+    assert usage == (proposal.outcome.usage.turns, proposal.outcome.usage.total_tokens)
+    assert llm.calls == []
 
 
 def test_apply_rejects_a_merge_whose_memory_changed_after_review(

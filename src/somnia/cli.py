@@ -1,7 +1,7 @@
 """`somnia dream --user <uuid> [--repo R] [--dry-run] [--mode pipeline|agent]`: one dream for
 one user, now. --dry-run runs the dream agent and prints the plan it proposes, each entry
-marked as it would apply or be rejected, and writes nothing (no memories, no dream_runs row,
-no usage rows). Settings come from the worker's environment (SOMNIA_*)."""
+marked as it would apply or be rejected. It writes only the usage rows of the model calls it
+made (no memories, no dream_runs row). Settings come from the worker's environment (SOMNIA_*)."""
 
 import argparse
 from collections.abc import Mapping
@@ -13,7 +13,7 @@ import psycopg
 
 from somnia.config import ProviderSettings, WorkerSettings
 from somnia.dream.agent import DreamAgent
-from somnia.dream.run import Proposal, propose
+from somnia.dream.run import Proposal, dry_run
 from somnia.memory.dreaming import run_dream
 from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
 
@@ -74,8 +74,7 @@ def main() -> None:
         embedder = OpenAiEmbedder(client, provider.embedding_model)
         agent = DreamAgent(llm, settings)
         if args.dry_run:
-            proposal = propose(conn, agent, embedder, settings, args.user, args.repo)
-            cost = sum((call.cost_usd for call in llm.calls), Decimal(0))
+            proposal, cost = dry_run(conn, agent, embedder, settings, args.user, args.repo)
             print(format_proposal(proposal, cost))
             return
         row = conn.execute(
