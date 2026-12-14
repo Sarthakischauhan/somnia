@@ -1,11 +1,11 @@
 """dream_runs history, manual trigger and schedule status (RLS-scoped)."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from psycopg.rows import class_row
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from somnia.db.client import Conn
 
@@ -76,8 +76,23 @@ def list_dream_runs(conn: Conn, limit: int, offset: int = 0) -> DreamRunPage:
     return DreamRunPage(items=items, total=int(row[0]) if row else 0)
 
 
-def request_dream(conn: Conn) -> DreamRunRecord:
-    row = conn.execute("select public.somnia_request_user_dream()").fetchone()
+class DreamRequest(BaseModel):
+    """POST /v1/dream-runs body. With repo: dream only that repo's sessions (and re-profile
+    it); a pending dream of the same repo absorbs the request."""
+
+    repo: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
+
+
+def request_dream(conn: Conn, repo: str | None = None) -> DreamRunRecord:
+    """Queue a manual dream for the caller, of one repo or of everything."""
+    row = (
+        conn.execute("select public.somnia_request_user_dream(%s)", (repo,)).fetchone()
+        if repo is not None
+        else conn.execute("select public.somnia_request_user_dream()").fetchone()
+    )
     if row is None:
         raise RuntimeError("dream request returned no id")
     with conn.cursor(row_factory=class_row(DreamRunRecord)) as cur:

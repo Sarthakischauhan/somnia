@@ -143,6 +143,16 @@ def test_dream_history_trigger_and_schedule(
     assert body["trigger"] == "manual"
     assert body["user_id"] == str(device.user_id)
 
+    assert body["repo"] is None
+    scoped = client.post("/v1/dream-runs", headers=h, json={"repo": " acme/api "})
+    assert scoped.status_code == 202, scoped.text
+    assert (scoped.json()["repo"], scoped.json()["trigger"]) == ("acme/api", "manual")
+    # A second request for the same repo coalesces into the pending one.
+    again = client.post("/v1/dream-runs", headers=h, json={"repo": "acme/api"}).json()
+    assert (again["id"], again["coalesced"]) == (scoped.json()["id"], 1)
+    assert client.post("/v1/dream-runs", headers=h, json={"repo": "  "}).status_code == 422
+    service_conn.execute("delete from public.dream_runs where repo = 'acme/api'")
+
     schedule = client.get("/v1/admin/dream-schedule", headers=h).json()
     assert schedule["pending_requests"] == 1
     assert schedule["pg_cron_schedule"] is None

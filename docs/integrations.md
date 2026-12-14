@@ -200,7 +200,8 @@ Any process that can send HTTPS requests can use Somnia directly. The full refer
 - **Checkpoints:** post a goal, state and next steps whenever the agent reaches a resumable point.
 - **Context:** `GET /v1/context?repo=&branch=&token_budget=&query=`.
 - **Dream:** closing a session queues a dream for that repo (trigger `session_end`);
-  `POST /v1/dream-runs` requests one now.
+  `POST /v1/dream-runs` requests one now (body `{"repo": "owner/name"}` for one repo, or no
+  body for every repo).
 
 ```bash
 export SOMNIA_API_URL=http://127.0.0.1:8000 SOMNIA_TOKEN=smn_...   # never commit or log the token

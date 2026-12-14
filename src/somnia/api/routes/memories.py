@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
 from somnia.api.schemas import Offset
 from somnia.config import ApiSettings
@@ -30,6 +30,7 @@ from somnia.memory.conflicts import (
     resolve_conflict,
 )
 from somnia.memory.dream_runs import (
+    DreamRequest,
     DreamRunPage,
     DreamRunRecord,
     DreamSchedule,
@@ -158,8 +159,11 @@ def build_management_router(
         return list_dream_runs(db, limit, offset)
 
     @router.post("/dream-runs", status_code=status.HTTP_202_ACCEPTED)
-    def post_dream_run(db: Db) -> DreamRunRecord:
-        return request_dream(db)
+    def post_dream_run(
+        db: Db, body: Annotated[DreamRequest | None, Body()] = None
+    ) -> DreamRunRecord:
+        """Queue a manual dream; with {"repo": ...} only that repo is dreamt."""
+        return request_dream(db, body.repo if body is not None else None)
 
     @router.get("/dream-schedule")
     def get_dream_schedule(db: Db) -> DreamSchedule:

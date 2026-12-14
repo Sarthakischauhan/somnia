@@ -122,7 +122,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Revoke Device */
+        /**
+         * Post Revoke Device
+         * @description Also revokes every device this one minted, transitively (see the
+         *     device_provenance migration).
+         */
         post: operations["post_revoke_device_v1_devices__device_id__revoke_post"];
         delete?: never;
         options?: never;
@@ -140,7 +144,10 @@ export interface paths {
         /** Get Dream Runs */
         get: operations["get_dream_runs_v1_dream_runs_get"];
         put?: never;
-        /** Post Dream Run */
+        /**
+         * Post Dream Run
+         * @description Queue a manual dream; with {"repo": ...} only that repo is dreamt.
+         */
         post: operations["post_dream_run_v1_dream_runs_post"];
         delete?: never;
         options?: never;
@@ -721,6 +728,15 @@ export interface components {
             name: string;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /**
+         * DreamRequest
+         * @description POST /v1/dream-runs body. With repo: dream only that repo's sessions (and re-profile
+         *     it); a pending dream of the same repo absorbs the request.
+         */
+        DreamRequest: {
+            /** Repo */
+            repo?: string | null;
         };
         /**
          * DreamRunPage
@@ -1751,7 +1767,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DreamRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
