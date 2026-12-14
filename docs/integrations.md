@@ -292,7 +292,7 @@ const session = await call<{ id: string }>("POST", "/v1/sessions", { repo: "acme
 await call("POST", `/v1/sessions/${session.id}/events`, {
   events: [{ seq: 1, kind: "message", payload: { role: "user", content: "gotcha: vitest needs jsdom" } }],
 });
-const context = await call<Context>("GET", "/v1/context?repo=acme/api&branch=main&token_budget=600");
+const context = await call<Context>("GET", "/v1/context?repo=acme/web&branch=main&token_budget=600");
 for (const entry of context.profile?.entries ?? []) console.log(entry.section, "-", entry.content);
 for (const memory of context.memories) console.log(memory.type, "-", memory.content);
 console.log("tokens_used", context.tokens_used);
