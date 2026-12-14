@@ -329,10 +329,14 @@ the column says whether the client can start one itself.
   privileged login. `scripts/check_deploy_grants.py` verifies after deploy that the API role
   cannot write learning confidence or provenance.
 - **Token scope.** A device token is stored hashed (SHA-256) and can be revoked from the
-  dashboard. It is user-wide today: on the local stack it could read and curate memories and
-  learnings, request dreams, list devices, and **create new device tokens**
-  (`POST /v1/devices` → `201`). There are no narrower scopes yet, so give each device its own
-  token and revoke lost ones. A remote MCP server must not reuse these tokens (see the proposal).
+  dashboard. It is user-wide for data: it can read and curate memories and learnings, request
+  dreams and list devices. It cannot manage devices: `POST /v1/devices` and
+  `POST /v1/devices/{id}/revoke` accept only a signed-in dashboard session and answer a device
+  token with `403`, so a stolen token cannot mint itself a replacement or revoke your other
+  devices. Revoking a device also revokes any device it minted, transitively (provenance is
+  recorded from now on; devices minted earlier have none). There are no narrower scopes yet, so
+  give each device its own token and revoke lost ones. A remote MCP server must not reuse these
+  tokens (see the proposal).
 
 ## Proposal: a remote MCP server
 

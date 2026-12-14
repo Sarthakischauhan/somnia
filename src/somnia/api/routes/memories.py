@@ -65,10 +65,14 @@ TaskStatusName = Literal["queued", "running", "done", "failed"]
 
 
 def build_management_router(
-    scoped: Callable[..., Iterator[Conn]], settings: ApiSettings
+    scoped: Callable[..., Iterator[Conn]],
+    dashboard: Callable[..., Iterator[Conn]],
+    settings: ApiSettings,
 ) -> APIRouter:
     router = APIRouter(tags=["management"])
     Db = Annotated[Conn, Depends(scoped, scope="function")]  # noqa: N806 - type alias
+    # Device tokens are minted and revoked only from a dashboard session.
+    DashboardDb = Annotated[Conn, Depends(dashboard, scope="function")]  # noqa: N806
 
     @router.get("/memories")
     def get_memories(
@@ -217,14 +221,16 @@ def build_management_router(
         return list_devices(db, limit, offset)
 
     @router.post("/devices", status_code=status.HTTP_201_CREATED)
-    def post_device(body: DeviceName, db: Db) -> CreatedDevice:
+    def post_device(body: DeviceName, db: DashboardDb) -> CreatedDevice:
         try:
             return create_device(db, body.name)
         except ValueError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid device") from exc
 
     @router.post("/devices/{device_id}/revoke")
-    def post_revoke_device(device_id: UUID, db: Db) -> DeviceRecord:
+    def post_revoke_device(device_id: UUID, db: DashboardDb) -> DeviceRecord:
+        """Also revokes every device this one minted, transitively (see the
+        device_provenance migration)."""
         device = revoke_device(db, device_id)
         if device is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "device not found")
