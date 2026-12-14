@@ -42,7 +42,7 @@ export function FilterSelect(props: {
         onValueChange={(value) => props.onChange(!value || value === ANY_FILTER ? undefined : value)}
       >
         <SelectTrigger className="w-36">
-          <SelectValue placeholder="Any" />
+          <SelectValue>{(value: string | null) => (value && value !== ANY_FILTER ? value : "Any")}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ANY_FILTER}>Any</SelectItem>
