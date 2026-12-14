@@ -17,21 +17,10 @@ from somnia.memory.dreaming import run_dream
 from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
 from somnia.memory.models import Embedder, Llm
 from somnia.memory.run_log import claim_requested_run, retry_run
+from somnia.memory.spend import COST_LIMIT_USD, spend_reservation
 from somnia.memory.triggers import enqueue_chunk_thresholds, enqueue_idle_sessions
 
 log = logging.getLogger("somnia.worker")
-
-
-_COST_LIMIT_USD = 5
-
-
-def _cost_limit_reached(conn: Conn) -> bool:
-    row = conn.execute("select coalesce(sum(cost_usd), 0) from public.model_usage").fetchone()
-    spent = float(row[0] if row else 0)
-    if spent >= _COST_LIMIT_USD:
-        log.error("cost limit reached: $%.4f >= $%.2f", spent, _COST_LIMIT_USD)
-        return True
-    return False
 
 
 def _tick(
@@ -41,9 +30,28 @@ def _tick(
     embedder: Embedder,
     dream_due: bool,
     agent: DreamAgent | None = None,
+) -> int | None:
+    """Events ingested, or None when the global cost cap has no room for this tick (the
+    worker then stops). The room is reserved atomically, so workers cannot overshoot."""
+    with spend_reservation(conn, settings.tick_spend_reserve_usd) as granted:
+        if not granted:
+            log.error(
+                "cost limit reached: no room for a $%s tick under the $%s cap",
+                settings.tick_spend_reserve_usd,
+                COST_LIMIT_USD,
+            )
+            return None
+        return _work(conn, settings, llm, embedder, dream_due, agent)
+
+
+def _work(
+    conn: Conn,
+    settings: WorkerSettings,
+    llm: Llm,
+    embedder: Embedder,
+    dream_due: bool,
+    agent: DreamAgent | None,
 ) -> int:
-    if _cost_limit_reached(conn):
-        return 0
     ingested = process_pending_events(
         conn,
         embedder,
@@ -98,12 +106,15 @@ def main() -> None:
                     while not stopped.is_set():
                         due = time.monotonic() - last_dream >= settings.dream_interval_s
                         if args.once:
-                            if not _tick(conn, settings, llm, embedder, False, agent):
+                            once = _tick(conn, settings, llm, embedder, False, agent)
+                            if once is None:
+                                return
+                            if not once:
                                 _tick(conn, settings, llm, embedder, True, agent)
                                 return
                             continue
                         ingested = _tick(conn, settings, llm, embedder, due, agent)
-                        if _cost_limit_reached(conn):
+                        if ingested is None:
                             return
                         if due:
                             last_dream = time.monotonic()

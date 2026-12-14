@@ -1,6 +1,7 @@
 """Typed settings. API and worker settings are separate classes so the API
 process can never be configured with the service-role database URL."""
 
+from decimal import Decimal
 from typing import Literal, Self
 
 from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, model_validator
@@ -78,3 +79,6 @@ class WorkerSettings(BaseSettings, DreamPolicy):
     dream_interval_s: float = Field(default=3600.0, gt=0)
     idle_minutes: float = Field(default=30.0, gt=0)  # open session quiet this long -> dream
     chunk_threshold: int = Field(default=200, ge=1)  # undreamt chunks per repo -> dream
+    # Reserved against the global cost cap before each tick (see memory/spend.py): size it
+    # to the most one tick can spend.
+    tick_spend_reserve_usd: Decimal = Field(default=Decimal("0.25"), gt=0)
