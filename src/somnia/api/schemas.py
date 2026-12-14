@@ -6,7 +6,6 @@ from fastapi import Query
 from pydantic import BaseModel, Field, JsonValue
 
 from somnia.db.client import MAX_OFFSET
-
 from somnia.ingestion.event_models import EventIn
 from somnia.sessions.models import CheckpointRecord, SessionRecord, TaskRecord
 
