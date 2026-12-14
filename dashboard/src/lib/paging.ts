@@ -4,6 +4,8 @@ export type Search = Record<string, string | string[] | undefined>;
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
+/** The API refuses offsets past int4 (422); pages are clamped so the offset never exceeds it. */
+export const MAX_OFFSET = 2 ** 31 - 1;
 
 export interface Paging {
   page: number;
@@ -18,7 +20,8 @@ export function first(value: string | string[] | undefined): string | undefined 
 export function readPaging(params: Search, prefix = ""): Paging {
   const sizeParam = Number(first(params[prefix + "size"]));
   const size = PAGE_SIZES.find((s) => s === sizeParam) ?? DEFAULT_PAGE_SIZE;
-  const page = Math.max(Math.floor(Number(first(params[prefix + "page"]))) || 1, 1);
+  const lastPage = Math.floor(MAX_OFFSET / size) + 1;
+  const page = Math.min(Math.max(Math.floor(Number(first(params[prefix + "page"]))) || 1, 1), lastPage);
   return { page, size, offset: (page - 1) * size };
 }
 

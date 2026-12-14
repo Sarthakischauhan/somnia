@@ -8,7 +8,9 @@ ranked, token-budgeted context.
 The store is Supabase Postgres with pgvector. Harness integrations for Claude Code, Codex,
 and Grok Build live in [`plugins/`](plugins/README.md), on top of the
 [`somnia-agent`](agent/README.md) CLI (hook ingest, session-start context, checkpoints, and
-an MCP server). Any other agent that can send HTTP can use the [API](docs/api.md).
+an MCP server). Any other agent that can send HTTP can use the [API](docs/api.md). The
+[integration guide](docs/integrations.md) covers every client: harnesses, MCP clients, chat
+apps, and the REST API.
 
 To run it locally, start at [Setup](#setup).
 
@@ -43,8 +45,9 @@ changes before switching machines.
 The PostgreSQL events table acts as the durable outbox. API ingestion commits the batch
 before returning `202`. Worker embedding, extraction and dreaming run independently.
 Sessions, explicit open tasks and token-budgeted memories are assembled for handoff.
-Ambiguous contradictions can use a bounded Symphony Core Harness run with a read-only,
-user-scoped evidence tool. Single-call operations use Core AI and Pydantic validation.
+With `SOMNIA_DREAM_MODE=agent`, a bounded Symphony Core Harness run per user reads with
+read-only, user-scoped tools and proposes validated actions ([docs/dream.md](docs/dream.md)).
+Single-call operations use Core AI and Pydantic validation.
 See the [refactor report](benchmarks/refactor.md) for measurements and rollout details.
 
 ```mermaid
@@ -158,6 +161,12 @@ For each session with new events:
    inherits provenance, and the old row gets `superseded_by`).
 3. **Decay** memories idle for `decay_after_days` by `confidence × decay_factor`, with a
    floor of `min_confidence`.
+
+That is `SOMNIA_DREAM_MODE=pipeline`, the default. `SOMNIA_DREAM_MODE=agent` instead runs one
+bounded, read-only tool-using dream agent per user that returns a validated action list
+(merge, supersede, link, promote, flag), applied only through the merge and conflict paths.
+Preview a run with `uv run somnia dream --user <id> --dry-run`. See [docs/dream.md](docs/dream.md)
+for the tools, the bounds, the environment variables, and the monitoring fields.
 
 Nothing is hard-deleted. Each user is processed separately. The run is logged as one
 `dream_runs` row per user, with that user's counts (or the error), wall-clock `started_at`
@@ -310,6 +319,10 @@ uv run somnia-admin create-device --user-id <auth.users id> --name laptop   # pr
    environment, then use `somnia-agent login --api-url https://YOUR-API.onrender.com`.
    Supabase sign-in provides access to user-scoped reads and management. Existing agent
    ingestion and task writes use their device credentials.
+6. After every `supabase db push`, run `uv run python -m scripts.check_deploy_grants` with
+   `SOMNIA_SERVICE_DATABASE_URL` set. It checks with `has_column_privilege` that neither
+   `somnia_api` nor `authenticated` can update `project_profile_entries.confidence` or
+   `source_session_ids`, and exits 1 naming any grant still in place.
 
 The API's `/healthz` checks PostgreSQL readiness. The worker handles SIGTERM and finishes
 the current tick when time permits. An interrupted transaction leaves event and dream work

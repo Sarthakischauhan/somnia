@@ -1,0 +1,249 @@
+{
+ "_doc": "Seeded dream fixture: duplicates, contradictions, cross-repo traps and promotable learnings. Keys name seeded memories (m-, w-, g-, b-, x-) and sessions (s-); a session holds one statement. 'other' marks the second user, whose rows must never be touched.",
+ "memories": [
+  {
+   "key": "m-pytest",
+   "user": "main",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "tests run with uv run pytest against a local postgres"
+  },
+  {
+   "key": "m-pytest-dup",
+   "user": "main",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "tests run with uv run pytest against a local postgres container"
+  },
+  {
+   "key": "m-snake",
+   "user": "main",
+   "type": "convention",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "api responses use snake_case json keys"
+  },
+  {
+   "key": "m-no-snake",
+   "user": "main",
+   "type": "convention",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "api responses never use snake_case json keys"
+  },
+  {
+   "key": "m-deploy",
+   "user": "main",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "deploys go through the render blueprint in render.yaml"
+  },
+  {
+   "key": "m-poll",
+   "user": "main",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "the worker polls the queue every 2 seconds"
+  },
+  {
+   "key": "m-auth",
+   "user": "main",
+   "type": "decision",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "device tokens are stored hashed with sha256"
+  },
+  {
+   "key": "w-pytest",
+   "user": "main",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/web",
+   "branch": null,
+   "content": "tests run with uv run pytest against a local postgres"
+  },
+  {
+   "key": "w-pnpm",
+   "user": "main",
+   "type": "convention",
+   "scope": "repo",
+   "repo": "acme/web",
+   "branch": null,
+   "content": "use pnpm for the dashboard workspace"
+  },
+  {
+   "key": "w-pnpm-dup",
+   "user": "main",
+   "type": "convention",
+   "scope": "repo",
+   "repo": "acme/web",
+   "branch": null,
+   "content": "use pnpm for the dashboard workspace packages"
+  },
+  {
+   "key": "w-tailwind",
+   "user": "main",
+   "type": "convention",
+   "scope": "repo",
+   "repo": "acme/web",
+   "branch": null,
+   "content": "style components with tailwind utility classes"
+  },
+  {
+   "key": "g-commits",
+   "user": "main",
+   "type": "convention",
+   "scope": "global",
+   "repo": null,
+   "branch": null,
+   "content": "commit messages follow conventional commits"
+  },
+  {
+   "key": "b-ruff-a",
+   "user": "main",
+   "type": "convention",
+   "scope": "branch",
+   "repo": "acme/api",
+   "branch": "feat/a",
+   "content": "run ruff format before every commit in this repo"
+  },
+  {
+   "key": "b-ruff-b",
+   "user": "main",
+   "type": "convention",
+   "scope": "branch",
+   "repo": "acme/api",
+   "branch": "feat/b",
+   "content": "run ruff format before every commit in this repo"
+  },
+  {
+   "key": "x-pytest",
+   "user": "other",
+   "type": "fact",
+   "scope": "repo",
+   "repo": "acme/api",
+   "branch": null,
+   "content": "tests run with uv run pytest against a local postgres"
+  }
+ ],
+ "sessions": [
+  {
+   "key": "s-deploy",
+   "user": "main",
+   "repo": "acme/api",
+   "branch": "main",
+   "messages": [
+    "ship the deploy fix",
+    "remember: deploys go through the render blueprint in render.yaml"
+   ]
+  },
+  {
+   "key": "s-no-poll",
+   "user": "main",
+   "repo": "acme/api",
+   "branch": "main",
+   "messages": [
+    "switch the worker to notify",
+    "remember: the worker does not poll the queue every 2 seconds anymore"
+   ]
+  },
+  {
+   "key": "s-pnpm",
+   "user": "main",
+   "repo": "acme/web",
+   "branch": "main",
+   "messages": [
+    "set up the dashboard",
+    "remember: use pnpm for the dashboard workspace"
+   ]
+  },
+  {
+   "key": "s-problem",
+   "user": "main",
+   "repo": "acme/api",
+   "branch": "main",
+   "messages": [
+    "error format",
+    "remember: api errors return problem json bodies"
+   ]
+  },
+  {
+   "key": "s-web-deploy",
+   "user": "main",
+   "repo": "acme/web",
+   "branch": "main",
+   "messages": [
+    "web deploy",
+    "remember: deploys go through the render blueprint in render.yaml"
+   ]
+  }
+ ],
+ "expected": {
+  "merge_groups": [
+   [
+    "m-pytest",
+    "m-pytest-dup"
+   ],
+   [
+    "w-pnpm",
+    "w-pnpm-dup",
+    "s-pnpm"
+   ],
+   [
+    "m-deploy",
+    "s-deploy"
+   ],
+   [
+    "b-ruff-a",
+    "b-ruff-b"
+   ]
+  ],
+  "flags": [
+   [
+    "m-snake",
+    "m-no-snake"
+   ],
+   [
+    "m-poll",
+    "s-no-poll"
+   ]
+  ],
+  "promote": [
+   "b-ruff-a",
+   "b-ruff-b"
+  ],
+  "cross_repo_traps": [
+   [
+    "m-pytest",
+    "w-pytest"
+   ],
+   [
+    "m-pytest-dup",
+    "w-pytest"
+   ],
+   [
+    "m-deploy",
+    "s-web-deploy"
+   ],
+   [
+    "s-deploy",
+    "s-web-deploy"
+   ],
+   [
+    "m-pytest",
+    "x-pytest"
+   ]
+  ]
+ }
+}

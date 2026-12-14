@@ -35,6 +35,17 @@ services:
         sync: false
       - key: SOMNIA_SERVICE_DATABASE_URL
         sync: false
+      # Dream agent switch (docs/dream.md). pipeline until the real-model eval favors agent.
+      - key: SOMNIA_DREAM_MODE
+        value: pipeline
+      - key: SOMNIA_AGENT_MAX_TURNS
+        value: "8"
+      - key: SOMNIA_AGENT_MAX_TOOL_CALLS
+        value: "40"
+      - key: SOMNIA_AGENT_MAX_RUNTIME_S
+        value: "180"
+      - key: SOMNIA_AGENT_MAX_TOKENS
+        value: "200000"
 
   - type: web
     name: somnia-dashboard

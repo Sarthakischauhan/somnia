@@ -9,7 +9,11 @@ from fastapi import FastAPI, HTTPException
 from psycopg import Error
 from psycopg_pool import ConnectionPool
 
-from somnia.api.auth import scoped_dependency, user_database_dependency
+from somnia.api.auth import (
+    dashboard_database_dependency,
+    scoped_dependency,
+    user_database_dependency,
+)
 from somnia.api.routes.curation import build_curation_router
 from somnia.api.routes.ingestion import build_ingestion_router
 from somnia.api.routes.memories import build_management_router
@@ -60,7 +64,8 @@ def create_app(
     app.include_router(build_ingestion_router(scoped))
     app.include_router(build_tasks_router(scoped))
     user_db = user_database_dependency(pool, scoped, auth_client)
-    management = build_management_router(user_db, settings)
+    dashboard_db = dashboard_database_dependency(pool, auth_client)
+    management = build_management_router(user_db, dashboard_db, settings)
     app.include_router(management, prefix="/v1")
     app.include_router(management, prefix="/v1/admin", include_in_schema=False)
     curation = build_curation_router(user_db, embedder)

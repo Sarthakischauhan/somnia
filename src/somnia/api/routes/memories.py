@@ -5,8 +5,9 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
+from somnia.api.schemas import Offset
 from somnia.config import ApiSettings
 from somnia.db.client import Conn
 from somnia.devices.manage import (
@@ -29,6 +30,7 @@ from somnia.memory.conflicts import (
     resolve_conflict,
 )
 from somnia.memory.dream_runs import (
+    DreamRequest,
     DreamRunPage,
     DreamRunRecord,
     DreamSchedule,
@@ -64,10 +66,14 @@ TaskStatusName = Literal["queued", "running", "done", "failed"]
 
 
 def build_management_router(
-    scoped: Callable[..., Iterator[Conn]], settings: ApiSettings
+    scoped: Callable[..., Iterator[Conn]],
+    dashboard: Callable[..., Iterator[Conn]],
+    settings: ApiSettings,
 ) -> APIRouter:
     router = APIRouter(tags=["management"])
     Db = Annotated[Conn, Depends(scoped, scope="function")]  # noqa: N806 - type alias
+    # Device tokens are minted and revoked only from a dashboard session.
+    DashboardDb = Annotated[Conn, Depends(dashboard, scope="function")]  # noqa: N806
 
     @router.get("/memories")
     def get_memories(
@@ -80,7 +86,7 @@ def build_management_router(
         include_superseded: bool = False,
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
         sort: MemorySort = "updated_at",
         order: SortOrder = "desc",
     ) -> MemoryPage:
@@ -112,7 +118,7 @@ def build_management_router(
         include_superseded: bool = False,
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
         sort: MemorySort = "updated_at",
         order: SortOrder = "desc",
     ) -> MemoryOverview:
@@ -148,13 +154,16 @@ def build_management_router(
     def get_dream_runs(
         db: Db,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> DreamRunPage:
         return list_dream_runs(db, limit, offset)
 
     @router.post("/dream-runs", status_code=status.HTTP_202_ACCEPTED)
-    def post_dream_run(db: Db) -> DreamRunRecord:
-        return request_dream(db)
+    def post_dream_run(
+        db: Db, body: Annotated[DreamRequest | None, Body()] = None
+    ) -> DreamRunRecord:
+        """Queue a manual dream; with {"repo": ...} only that repo is dreamt."""
+        return request_dream(db, body.repo if body is not None else None)
 
     @router.get("/dream-schedule")
     def get_dream_schedule(db: Db) -> DreamSchedule:
@@ -168,7 +177,7 @@ def build_management_router(
     def get_latest_checkpoints(
         db: Db,
         limit: Annotated[int | None, Query(ge=1, le=200)] = None,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> CheckpointPage:
         """Without limit, every repo and branch (the response is still a page)."""
         return latest_checkpoints(db, limit, offset)
@@ -178,7 +187,7 @@ def build_management_router(
         db: Db,
         status_in: Annotated[list[TaskStatusName] | None, Query(alias="status")] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> TaskQueue:
         statuses = status_in or ["queued", "running", "done", "failed"]
         return task_queue(db, statuses, limit, offset)
@@ -196,7 +205,7 @@ def build_management_router(
         status_in: Annotated[list[ConflictStatus] | None, Query(alias="status")] = None,
         outcome: Annotated[list[ConflictOutcome] | None, Query()] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> ConflictPage:
         return list_conflicts(
             db,
@@ -210,20 +219,22 @@ def build_management_router(
     def get_devices(
         db: Db,
         limit: Annotated[int | None, Query(ge=1, le=200)] = None,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Offset = 0,
     ) -> DevicePage:
         """Without limit, every device (the response is still a page)."""
         return list_devices(db, limit, offset)
 
     @router.post("/devices", status_code=status.HTTP_201_CREATED)
-    def post_device(body: DeviceName, db: Db) -> CreatedDevice:
+    def post_device(body: DeviceName, db: DashboardDb) -> CreatedDevice:
         try:
             return create_device(db, body.name)
         except ValueError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid device") from exc
 
     @router.post("/devices/{device_id}/revoke")
-    def post_revoke_device(device_id: UUID, db: Db) -> DeviceRecord:
+    def post_revoke_device(device_id: UUID, db: DashboardDb) -> DeviceRecord:
+        """Also revokes every device this one minted, transitively (see the
+        device_provenance migration)."""
         device = revoke_device(db, device_id)
         if device is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "device not found")

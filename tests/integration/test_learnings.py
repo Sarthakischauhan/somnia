@@ -182,6 +182,9 @@ def test_merge_learnings_retires_duplicates_and_merges_their_memories(
     merged = client.post(merge, headers=device.headers, json=body)
     assert merged.status_code == 200, merged.text
     assert merged.json()["id"] == keep["id"]
+    # The keeper absorbs the retired duplicate's confidence and sessions (migration 16).
+    assert merged.json()["confidence"] == pytest.approx(max(keep["confidence"], dup["confidence"]))
+    assert set(dup["source_session_ids"]) <= set(merged.json()["source_session_ids"])
     contents = [i["content"] for i in _learnings(client, device)]
     assert "device tokens are stored hashed" not in contents
     superseded = service_conn.execute(
@@ -233,3 +236,43 @@ def test_api_role_cannot_write_entry_confidence_or_sessions(
                 "update public.project_profile_entries set section_pinned = false where id = %s",
                 (entry["id"],),
             )
+
+
+@pytest.mark.usefixtures("profile")
+def test_api_role_cannot_set_confidence_or_sessions_through_absorb(
+    client: TestClient, device: Device, service_conn: Conn, database: TestDatabase
+) -> None:
+    items = _learnings(client, device, repo="acme/api")
+    keep = _by_content(items, "every module is mypy strict")
+    active = _by_content(items, "device tokens are stored hashed")
+    stranger = make_device(service_conn, "stranger")
+    before = service_conn.execute(
+        "select confidence, source_session_ids from public.project_profile_entries where id = %s",
+        (keep["id"],),
+    ).fetchone()
+    with psycopg.connect(database.api_url, autocommit=True) as conn:
+        # The old signature took the values themselves; it no longer exists.
+        with (
+            pytest.raises(psycopg.errors.UndefinedFunction),
+            user_transaction(conn, device.user_id),
+        ):
+            conn.execute(
+                "select public.somnia_absorb_learnings(%s, 1.0::real, %s::uuid[])",
+                (keep["id"], []),
+            )
+        # Neither the keeper itself, an entry not retired by a merge, nor someone else's
+        # entry lends its values.
+        for merged, user in (
+            ([keep["id"]], device.user_id),
+            ([active["id"]], device.user_id),
+            ([active["id"]], stranger.user_id),
+        ):
+            with user_transaction(conn, user):
+                conn.execute(
+                    "select public.somnia_absorb_learnings(%s, %s::uuid[])", (keep["id"], merged)
+                )
+    after = service_conn.execute(
+        "select confidence, source_session_ids from public.project_profile_entries where id = %s",
+        (keep["id"],),
+    ).fetchone()
+    assert after == before

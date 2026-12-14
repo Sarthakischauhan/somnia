@@ -12,7 +12,6 @@ from somnia.db.vectors import to_vector_literal
 from somnia.ingestion.event_models import EVENT_ADAPTER, GitRefEvent
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
-from somnia.memory.inference import SymphonyLlm
 from somnia.memory.memory_store import (
     identical_active,
     insert_memory,
@@ -144,24 +143,6 @@ def _apply_candidate(
         counts.memories_added += 1
         return
     decision = llm.reconcile(nearest.content, content, candidate.scope)
-    if decision.action == "flag" and isinstance(llm, SymphonyLlm):
-
-        def read_evidence() -> str:
-            rows = conn.execute(
-                "select kind, left(payload::text, 1000) from public.events"
-                " where user_id = %s and (session_id = %s or session_id in ("
-                " select unnest(source_session_ids) from public.memories"
-                " where id = %s and user_id = %s)) order by id desc limit 12",
-                (session.user_id, session.id, nearest.id, session.user_id),
-            ).fetchall()
-            return redact_secrets(
-                "\n".join(f"{kind}: {body}" for kind, body in reversed(rows))
-            ).text
-
-        decision = (
-            llm.investigate_conflict(nearest.content, content, candidate.scope, read_evidence)
-            or decision
-        )
     decided = redact_secrets(decision.content).text
     decided_vector = (
         vector if decided == content else to_vector_literal(embedder.embed([decided])[0])

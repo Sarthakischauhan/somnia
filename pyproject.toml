@@ -21,6 +21,7 @@ dependencies = [
 somnia-api = "somnia.api.serve:main"
 somnia-worker = "somnia.worker:main"
 somnia-admin = "somnia.admin.cli:main"
+somnia = "somnia.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "mypy>=1.11", "ruff>=0.6", "somnia-agent"]

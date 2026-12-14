@@ -1,13 +1,16 @@
 """dream_runs bookkeeping. Timestamps are wall-clock (clock_timestamp()); the logical
 `now` used for decay is stored separately in logical_now."""
 
+import json
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from psycopg.rows import class_row
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from somnia.db.client import Conn
+from somnia.dream.plan import Rejection
 
 
 class DreamCounts(BaseModel):
@@ -20,6 +23,14 @@ class DreamCounts(BaseModel):
     conflicts_flagged: int = 0
     memories_coexisting: int = 0
     profile_entries_changed: int = 0
+    # Monitoring (migration 15). None on rows of runs that never got that far.
+    dream_mode: Literal["pipeline", "agent"] | None = None
+    agent_turns: int | None = None
+    agent_tool_calls: int | None = None
+    agent_tokens: int | None = None
+    actions_applied: int | None = None
+    actions_rejected: int | None = None
+    rejected_actions: list[Rejection] = Field(default_factory=list)
 
 
 class RunRequest(BaseModel):
@@ -81,7 +92,9 @@ def finish_run(
         " started_at = coalesce(started_at, clock_timestamp()), finished_at = clock_timestamp(),"
         " sessions_processed = %s, checkpoints_created = %s, memories_added = %s,"
         " memories_merged = %s, memories_superseded = %s, memories_decayed = %s,"
-        " conflicts_flagged = %s, memories_coexisting = %s, profile_entries_changed = %s"
+        " conflicts_flagged = %s, memories_coexisting = %s, profile_entries_changed = %s,"
+        " dream_mode = %s, agent_turns = %s, agent_tool_calls = %s, agent_tokens = %s,"
+        " actions_applied = %s, actions_rejected = %s, rejected_actions = %s::jsonb"
         " where id = %s",
         (
             "failed" if error else "succeeded",
@@ -96,6 +109,15 @@ def finish_run(
             counts.conflicts_flagged,
             counts.memories_coexisting,
             counts.profile_entries_changed,
+            counts.dream_mode,
+            counts.agent_turns,
+            counts.agent_tool_calls,
+            counts.agent_tokens,
+            counts.actions_applied,
+            counts.actions_rejected,
+            json.dumps([r.model_dump() for r in counts.rejected_actions[:50]])
+            if counts.rejected_actions
+            else None,
             run_id,
         ),
     )

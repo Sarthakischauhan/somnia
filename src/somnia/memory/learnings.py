@@ -16,7 +16,7 @@ from psycopg import sql
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
-from somnia.db.client import Conn
+from somnia.db.client import MAX_OFFSET, Conn
 from somnia.memory.curation import StaleMergeError, merge_memory_rows
 from somnia.memory.models import ProfileSection
 
@@ -65,7 +65,7 @@ class LearningFilter(BaseModel):
     q: str | None = None
     include_retired: bool = False
     limit: int = Field(default=50, ge=1, le=200)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
     sort: LearningSort = "updated_at"
     order: Literal["asc", "desc"] = "desc"
 
@@ -206,14 +206,9 @@ def merge_learnings(conn: Conn, merge: LearningMerge) -> LearningRecord | None:
         " retired_at = now(), updated_at = now() where id = any(%s)",
         ([o.id for o in merged],),
     )
-    # confidence and source_session_ids are not writable by the API role directly; this
-    # security definer function updates only the caller's own entry (migration 14).
+    # confidence and source_session_ids are not writable by the API role; this security
+    # definer function reads them from the entries just retired above (migration 16).
     conn.execute(
-        "select public.somnia_absorb_learnings(%s, %s::real, %s::uuid[])",
-        (
-            keep.id,
-            max(o.confidence for o in merged),
-            [s for o in merged for s in o.source_session_ids],
-        ),
+        "select public.somnia_absorb_learnings(%s, %s::uuid[])", (keep.id, [o.id for o in merged])
     )
     return get_learning(conn, keep.id)

@@ -116,7 +116,7 @@ def scoped_dependency(pool: ConnectionPool[Conn]) -> Callable[..., Iterator[Scop
             principal = resolve_principal(conn, token)
             if principal is None:
                 raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid device token")
-            with user_transaction(conn, principal.user_id):
+            with user_transaction(conn, principal.user_id, principal.device_id):
                 yield Scoped(conn=conn, principal=principal)
 
     return dependency
@@ -133,10 +133,34 @@ def user_database_dependency(
             with contextmanager(device_scope)(authorization) as scoped:
                 yield scoped.conn
             return
-        if auth_client is None:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid bearer token")
-        user_id = resolve_dashboard_user(auth_client, token)
-        with pool.connection() as conn, user_transaction(conn, user_id):
-            yield conn
+        yield from _dashboard_transaction(pool, auth_client, token)
+
+    return dependency
+
+
+def _dashboard_transaction(
+    pool: ConnectionPool[Conn], auth_client: httpx.Client | None, token: str
+) -> Iterator[Conn]:
+    if auth_client is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid bearer token")
+    user_id = resolve_dashboard_user(auth_client, token)
+    with pool.connection() as conn, user_transaction(conn, user_id):
+        yield conn
+
+
+def dashboard_database_dependency(
+    pool: ConnectionPool[Conn], auth_client: httpx.Client | None
+) -> Callable[..., Iterator[Conn]]:
+    """Only a signed-in dashboard session: minting and revoking device tokens. A device
+    token is refused, so a stolen one cannot mint itself a replacement or revoke the
+    owner's other devices."""
+
+    def dependency(authorization: Annotated[str | None, Header()] = None) -> Iterator[Conn]:
+        token = _bearer_token(authorization)
+        if token.startswith(TOKEN_PREFIX):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "device tokens cannot manage devices; use the dashboard"
+            )
+        yield from _dashboard_transaction(pool, auth_client, token)
 
     return dependency

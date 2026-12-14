@@ -1,11 +1,16 @@
 """Request/response bodies that are specific to the HTTP layer."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
+from fastapi import Query
 from pydantic import BaseModel, Field, JsonValue
 
+from somnia.db.client import MAX_OFFSET
 from somnia.ingestion.event_models import EventIn
 from somnia.sessions.models import CheckpointRecord, SessionRecord, TaskRecord
+
+# Every list's paging offset: past MAX_OFFSET the request is refused with a 422.
+Offset = Annotated[int, Query(ge=0, le=MAX_OFFSET)]
 
 
 class SessionCreate(BaseModel):
