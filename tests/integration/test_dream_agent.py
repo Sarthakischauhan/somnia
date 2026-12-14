@@ -21,7 +21,7 @@ from somnia.dream.tools import DreamTools
 from somnia.memory.dreaming import run_dream
 from somnia.memory.inference import SymphonyLlm
 from somnia.memory.run_log import DreamCounts
-from tests.conftest import FIXED_NOW
+from tests.conftest import FIXED_NOW, TestDatabase
 from tests.fixtures.dream_fixture import Seeded, load_fixture, score, seed
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 from tests.fixtures.scripted_model import TRANSPORT
@@ -252,7 +252,7 @@ def test_dry_run_writes_nothing(service_conn: Conn, seeded: Seeded, llm: Symphon
 
 
 def test_apply_rejects_a_merge_whose_memory_changed_after_review(
-    service_conn: Conn, seeded: Seeded, llm: SymphonyLlm
+    service_conn: Conn, seeded: Seeded, llm: SymphonyLlm, database: TestDatabase
 ) -> None:
     user = seeded.users["main"]
     proposal = propose(service_conn, DreamAgent(llm, POLICY), FakeEmbedder(), POLICY, user, None)
@@ -271,7 +271,7 @@ def test_apply_rejects_a_merge_whose_memory_changed_after_review(
         0.1,
     )
     assert [r.reason for r in late if r.kind == "merge"] == ["a merged memory is no longer active"]
-    with psycopg.connect(service_conn.info.dsn, autocommit=True) as other:
+    with psycopg.connect(database.service_url, autocommit=True) as other:
         assert other.execute(
             "select pg_try_advisory_lock(hashtextextended(%s, 0))", (str(user),)
         ).fetchone() == (True,)
