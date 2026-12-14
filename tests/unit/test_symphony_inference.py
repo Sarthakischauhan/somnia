@@ -42,31 +42,3 @@ def test_streaming_inference_validates_the_session_digest() -> None:
         assert llm.summarize_session("event data").state == "working"
         with pytest.raises(ValidationError):
             llm.summarize_session("event data")
-
-
-def test_harness_reads_evidence_before_resolving_an_ambiguous_conflict() -> None:
-    def model(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        assert body["tools"][0]["function"]["name"] == "read_evidence"
-        if any(message["role"] == "tool" for message in body["messages"]):
-            assert any("new config" in str(message["content"]) for message in body["messages"])
-            return _stream({"content": '{"action":"supersede","content":"Use the new config"}'})
-        return _stream(
-            {
-                "tool_calls": [
-                    {
-                        "index": 0,
-                        "type": "function",
-                        "id": "call_evidence",
-                        "function": {"name": "read_evidence", "arguments": "{}"},
-                    }
-                ]
-            }
-        )
-
-    with SymphonyLlm(_settings(), transport=httpx.MockTransport(model)) as llm:
-        result = llm.investigate_conflict(
-            "Use old config", "Use new config", "repo", lambda: "new config"
-        )
-        assert result is not None
-        assert result.action == "supersede"

@@ -169,10 +169,11 @@ def record_conflict(
     candidate_id: UUID,
     outcome: str,
     rationale: str,
-    session_id: UUID,
+    session_id: UUID | None,
     now: datetime,
 ) -> UUID:
-    """Provenance for every contradiction outcome. Only `flagged` stays open for a human."""
+    """Provenance for every contradiction outcome (session_id None: decided by the dream
+    agent across sessions). Only `flagged` stays open for a human."""
     row = conn.execute(
         "insert into public.memory_conflicts (user_id, repo, existing_memory_id,"
         " candidate_memory_id, outcome, rationale, session_id, status, created_at, resolved_at)"

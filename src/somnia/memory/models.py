@@ -58,13 +58,15 @@ class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
 
 
-class Llm(Protocol):
+class ProfileClassifier(Protocol):
+    def classify_profile(self, items: Sequence[ProfileItem]) -> list[ProfileSection]:
+        """One project-profile section per item, same order."""
+        ...
+
+
+class Llm(ProfileClassifier, Protocol):
     def summarize_session(self, transcript: str) -> SessionDigest: ...
 
     def reconcile(
         self, existing: str, candidate: str, candidate_scope: MemoryScope
     ) -> ReconcileDecision: ...
-
-    def classify_profile(self, items: Sequence[ProfileItem]) -> list[ProfileSection]:
-        """One project-profile section per item, same order."""
-        ...

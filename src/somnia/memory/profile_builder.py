@@ -7,6 +7,7 @@ retire their entry. A branch's newest checkpoint
 replaces that branch's open-work entries. Entries are retired, never deleted.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -14,9 +15,25 @@ from psycopg.rows import class_row
 from pydantic import BaseModel
 
 from somnia.db.client import Conn
-from somnia.memory.models import Llm, MemoryType, ProfileItem
+from somnia.memory.models import MemoryType, ProfileClassifier, ProfileItem, ProfileSection
 
 CHECKPOINT_CONFIDENCE = 0.6
+
+_TYPE_SECTIONS: dict[MemoryType, ProfileSection] = {
+    "fact": "architecture",
+    "decision": "decisions",
+    "convention": "conventions",
+    "gotcha": "pitfalls",
+    "todo": "open_work",
+}
+
+
+class SectionByType:
+    """Agent-mode classifier: a section from the memory type, with no model call. The dream
+    agent sets a better section with promote_to_learning (applied after the rebuild)."""
+
+    def classify_profile(self, items: Sequence[ProfileItem]) -> list[ProfileSection]:
+        return [_TYPE_SECTIONS[item.type] for item in items]
 
 
 class _ProfileState(BaseModel):
@@ -98,12 +115,14 @@ def _apply_memories(
     profile_id: UUID,
     user_id: UUID,
     changed: list[_ChangedMemory],
-    llm: Llm,
+    classifier: ProfileClassifier,
     now: datetime,
 ) -> int:
     active = [m for m in changed if m.active]
     retired = [m.id for m in changed if not m.active]
-    sections = llm.classify_profile([ProfileItem(type=m.type, content=m.content) for m in active])
+    sections = classifier.classify_profile(
+        [ProfileItem(type=m.type, content=m.content) for m in active]
+    )
     with conn.cursor() as cur:
         cur.executemany(
             "insert into public.project_profile_entries (profile_id, user_id, section, content,"
@@ -183,7 +202,9 @@ def _apply_checkpoints(
     return changed
 
 
-def rebuild_profile(conn: Conn, user_id: UUID, repo: str, llm: Llm, now: datetime) -> int:
+def rebuild_profile(
+    conn: Conn, user_id: UUID, repo: str, classifier: ProfileClassifier, now: datetime
+) -> int:
     """Returns how many entries were added, updated or retired."""
     state = _ensure_profile(conn, user_id, repo)
     memory_cursor = _Cursor(ts=state.memories_through, id=state.memories_through_id)
@@ -194,7 +215,7 @@ def rebuild_profile(conn: Conn, user_id: UUID, repo: str, llm: Llm, now: datetim
         return 0
     changed = 0
     if memories:
-        changed += _apply_memories(conn, state.id, user_id, memories, llm, now)
+        changed += _apply_memories(conn, state.id, user_id, memories, classifier, now)
     if checkpoints:
         changed += _apply_checkpoints(conn, state.id, user_id, checkpoints, now)
     if memories:
