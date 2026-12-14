@@ -17,6 +17,7 @@ from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
 from somnia.db.client import Conn
+from somnia.memory.curation import StaleMergeError, merge_memory_rows
 from somnia.memory.models import ProfileSection
 
 LearningSort = Literal["updated_at", "created_at", "confidence", "section", "repo"]
@@ -38,6 +39,8 @@ _FILTER = (
 
 
 class LearningRecord(BaseModel):
+    """A project-profile entry with its repo and provenance (source memory or checkpoint)."""
+
     id: UUID
     repo: str
     section: ProfileSection
@@ -55,6 +58,8 @@ class LearningRecord(BaseModel):
 
 
 class LearningFilter(BaseModel):
+    """Filters, sort and paging for list_learnings (q is a case-insensitive substring)."""
+
     repo: str | None = None
     section: ProfileSection | None = None
     q: str | None = None
@@ -66,6 +71,8 @@ class LearningFilter(BaseModel):
 
 
 class LearningPage(BaseModel):
+    """One page of learnings, the total matches, and the matches per section."""
+
     items: list[LearningRecord]
     total: int
     # Matches per section under the same filters with the section filter left out.
@@ -73,17 +80,22 @@ class LearningPage(BaseModel):
 
 
 class LearningPatch(BaseModel):
+    """Edits to one learning: wording, section (pins it) or retired (retire or restore)."""
+
     content: str | None = Field(default=None, min_length=1)
     section: ProfileSection | None = None
     retired: bool | None = None
 
 
 class LearningMerge(BaseModel):
+    """Keep one learning and retire the others (same repo); memory-backed ones merge at source."""
+
     keep_id: UUID
     merge_ids: list[UUID] = Field(min_length=1)
 
 
 def list_learnings(conn: Conn, f: LearningFilter) -> LearningPage:
+    """The caller's learnings across repos, filtered, sorted and paged (RLS-scoped)."""
     params = {
         "repo": f.repo,
         "section": f.section,
@@ -118,6 +130,7 @@ def list_learnings(conn: Conn, f: LearningFilter) -> LearningPage:
 
 
 def get_learning(conn: Conn, entry_id: UUID) -> LearningRecord | None:
+    """One learning, or None when it does not exist or is not the caller's."""
     with conn.cursor(row_factory=class_row(LearningRecord)) as cur:
         cur.execute("select " + _COLUMNS + _FROM + " where e.id = %s", (entry_id,))
         return cur.fetchone()
@@ -168,12 +181,21 @@ def merge_learnings(conn: Conn, merge: LearningMerge) -> LearningRecord | None:
         or any(o.retired_at is not None or o.repo != keep.repo for o in merged)
     ):
         return None
-    memory_ids = [o.source_memory_id for o in merged if o.source_memory_id is not None]
-    if keep.source_memory_id is not None and memory_ids:
-        conn.execute(
-            "select public.somnia_merge_memories(%s, %s, null, null)",
-            (keep.source_memory_id, memory_ids),
+    memory_ids = list(
+        dict.fromkeys(
+            o.source_memory_id
+            for o in merged
+            if o.source_memory_id is not None and o.source_memory_id != keep.source_memory_id
         )
+    )
+    memories_merged = (
+        keep.source_memory_id is None
+        or not memory_ids
+        or merge_memory_rows(conn, keep.source_memory_id, memory_ids, None, None) is not None
+    )
+    if not memories_merged:
+        # Raised inside the request transaction, so nothing is committed.
+        raise StaleMergeError("a memory behind these learnings was archived or merged")
     conn.execute(
         "update public.project_profile_entries set user_retired = true,"
         " retired_at = now(), updated_at = now() where id = any(%s)",

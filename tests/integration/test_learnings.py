@@ -155,3 +155,23 @@ def test_merge_learnings_retires_duplicates_and_merges_their_memories(
     assert superseded is not None
     assert str(superseded[0]) == keep["source_memory_id"]
     assert client.post(merge, headers=device.headers, json=body).status_code == 404
+
+
+@pytest.mark.usefixtures("profile")
+def test_failed_memory_merge_aborts_the_learning_merge(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    items = _learnings(client, device)
+    keep = _by_content(items, "device tokens are stored hashed with sha256")
+    dup = _by_content(items, "device tokens are stored hashed")
+    service_conn.execute(
+        "update public.memories set archived_at = now() where id = %s", (dup["source_memory_id"],)
+    )
+    response = client.post(
+        "/v1/project-learnings/merge",
+        headers=device.headers,
+        json={"keep_id": keep["id"], "merge_ids": [dup["id"]]},
+    )
+    assert response.status_code == 409, response.text
+    after = _learnings(client, device)
+    assert dup["id"] in [item["id"] for item in after]  # not retired: the whole merge rolled back

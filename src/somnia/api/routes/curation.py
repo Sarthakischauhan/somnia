@@ -13,6 +13,7 @@ from somnia.memory.curation import (
     InvalidMergeError,
     MemoryMerge,
     SimilarMemory,
+    StaleMergeError,
     merge_memories,
     similar_memories,
 )
@@ -32,6 +33,8 @@ from somnia.memory.models import Embedder, ProfileSection
 
 
 def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embedder) -> APIRouter:
+    """Routes for memory and learning curation; `scoped` yields an RLS-scoped connection that
+    rolls back when a route raises, and `embedder` re-embeds edited memory wording."""
     router = APIRouter(tags=["management"])
     Db = Annotated[Conn, Depends(scoped, scope="function")]  # noqa: N806 - type alias
 
@@ -105,6 +108,12 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
 
     @router.post("/project-learnings/merge")
     def post_merge_learnings(body: LearningMerge, db: Db) -> LearningRecord:
-        return found(merge_learnings(db, body), "active learning")
+        try:
+            merged = merge_learnings(db, body)
+        except InvalidMergeError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        except StaleMergeError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        return found(merged, "active learning")
 
     return router
