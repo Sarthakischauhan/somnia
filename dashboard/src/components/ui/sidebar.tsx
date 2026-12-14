@@ -207,7 +207,7 @@ function Sidebar({
 
   return (
     <div
-      className="group peer sticky top-0 h-svh self-start hidden text-sidebar-foreground md:block"
+      className="group peer h-svh self-start hidden text-sidebar-foreground md:block"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
