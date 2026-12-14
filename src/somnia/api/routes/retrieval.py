@@ -47,7 +47,6 @@ def build_context_router(
             token_budget=token_budget or settings.default_token_budget,
         )
         weights = RetrievalWeights(
-            half_life_days=settings.recency_half_life_days,
             candidate_pool=k * settings.candidate_pool_factor,
             chunk_weight=settings.chunk_weight,
             dedupe_similarity=settings.chunk_dedupe_similarity,

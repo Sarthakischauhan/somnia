@@ -13,12 +13,12 @@ from somnia.ingestion.pipeline import process_pending_events
 from somnia.memory.candidates import ChunkCandidateRow
 from somnia.memory.dreaming import run_dream
 from somnia.memory.hybrid import chunk_items, merge_ranked
-from somnia.memory.ranking import RankedMemory, prior
+from somnia.memory.ranking import RankedMemory
 from tests.conftest import FIXED_NOW, Device, post_session
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 
 
-def _memory(relevance: float, confidence: float) -> RankedMemory:
+def _memory(score: float, confidence: float = 1.0) -> RankedMemory:
     return RankedMemory(
         id=uuid.uuid4(),
         type="fact",
@@ -26,9 +26,7 @@ def _memory(relevance: float, confidence: float) -> RankedMemory:
         content="memory",
         confidence=confidence,
         similarity=0.8,
-        relevance=relevance,
-        recency=1.0,
-        score=relevance * prior(confidence, 1.0),
+        score=score,
     )
 
 
@@ -46,26 +44,21 @@ def _chunk(overlap: float, vector_rank: int | None = 1) -> ChunkCandidateRow:
 
 
 def test_chunks_are_weighted_below_memories_and_deduped() -> None:
-    (chunk,) = chunk_items([_chunk(0.1)], FIXED_NOW, 30, 0.5, 0.9)
+    (chunk,) = chunk_items([_chunk(0.1)], 0.5, 0.9)
     assert (chunk.source, chunk.id, chunk.confidence) == ("chunk", "chunk:7", 0.5)
-    assert chunk.relevance == pytest.approx(0.5)
-    assert chunk.score == pytest.approx(0.5 * prior(0.5, 1.0))
-    # Equal relevance: a full-confidence memory outranks the chunk.
-    ranked = merge_ranked([_memory(0.5, 1.0)], [chunk], k=5)
+    assert chunk.score == pytest.approx(0.25)  # first in one list (0.5) x chunk weight
+    # Equal fused score: the memory outranks the chunk.
+    ranked = merge_ranked([_memory(0.25)], [chunk], k=5)
     assert [i.source for i in ranked] == ["memory", "chunk"]
     # A chunk that restates a candidate memory is dropped.
-    assert chunk_items([_chunk(0.95)], FIXED_NOW, 30, 0.5, 0.9) == []
-    assert merge_ranked([_memory(0.5, 1.0)], [chunk], k=1)[0].source == "memory"
-    older = chunk_items([_chunk(0.0)], FIXED_NOW + timedelta(days=30), 30, 0.5, 0.9)
-    assert older[0].score == pytest.approx(0.5 * prior(0.5, 0.5))  # recency decays chunks too
+    assert chunk_items([_chunk(0.95)], 0.5, 0.9) == []
+    assert merge_ranked([_memory(0.5)], [chunk], k=1)[0].source == "memory"
 
 
-def test_near_duplicate_memories_take_one_slot() -> None:
-    best, restated, other = _memory(1.0, 1.0), _memory(0.9, 1.0), _memory(0.4, 1.0)
-    pair = (min(best.id, restated.id), max(best.id, restated.id))
-    ranked = merge_ranked([best, restated, other], [], k=2, duplicate_pairs=frozenset({pair}))
-    assert [i.id for i in ranked] == [str(best.id), str(other.id)]
-    assert len(merge_ranked([best, restated, other], [], k=2)) == 2
+def test_close_but_distinct_memories_both_keep_their_slots() -> None:
+    best, near, other = _memory(1.0), _memory(0.9), _memory(0.4)
+    ranked = merge_ranked([best, near, other], [], k=2)
+    assert [i.id for i in ranked] == [str(best.id), str(near.id)]
 
 
 def _context(client: TestClient, device: Device, query: str) -> list[dict[str, object]]:

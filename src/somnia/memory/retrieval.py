@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
-from somnia.memory.candidates import memory_candidates, near_duplicate_pairs, undreamt_chunks
+from somnia.memory.candidates import memory_candidates, undreamt_chunks
 from somnia.memory.disputes import OpenDisputes, load_open_disputes
 from somnia.memory.hybrid import ContextItem, chunk_items, merge_ranked
 from somnia.memory.models import Embedder
@@ -37,10 +37,9 @@ class ContextRequest(BaseModel):
 
 
 class RetrievalWeights(BaseModel):
-    half_life_days: float
     candidate_pool: int
     chunk_weight: float
-    # cosine at or above which two items say the same thing (chunk vs memory, memory vs memory)
+    # cosine at or above which a chunk restates a candidate memory and is dropped
     dedupe_similarity: float
 
 
@@ -123,18 +122,11 @@ def build_session_context(
         e.source_memory_id for e in packed_profile.items if e.source_memory_id is not None
     )
     ranked = merge_ranked(
-        rank_memories(memory_rows, now, weights.half_life_days),
-        chunk_items(
-            chunk_rows,
-            now,
-            weights.half_life_days,
-            weights.chunk_weight,
-            weights.dedupe_similarity,
-        ),
+        rank_memories(memory_rows),
+        chunk_items(chunk_rows, weights.chunk_weight, weights.dedupe_similarity),
         request.k,
         in_profile,
         disputes.disputed,
-        near_duplicate_pairs(conn, [m.id for m in memory_rows], weights.dedupe_similarity),
     )
     used = packed_profile.tokens_used
     dropped = packed_profile.dropped

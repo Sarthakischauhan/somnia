@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
-from somnia.memory.ranking import prior
 from somnia.memory.retrieval import checkpoint_text
 from somnia.memory.tokenizer import TiktokenCounter
 from somnia.sessions.models import CheckpointRecord
@@ -58,11 +57,11 @@ def _context(client: TestClient, device: Device, query: str, k: int) -> list[dic
     return items
 
 
-def test_context_fuses_ranks_with_bounded_priors_and_drops_restatements(
+def test_context_fuses_vector_and_text_ranks_by_relevance_alone(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:
     _memory(service_conn, device, "database migrations use supabase cli", 0.9, 0)
-    # cosine 0.91 with the memory above: the same statement, so it never takes a slot.
+    # Close to the memory above but distinct: dreaming's reconciler kept both, so both are served.
     _memory(service_conn, device, "database migrations use supabase cli locally", 0.9, 120)
     _memory(service_conn, device, "database migrations use supabase", 0.2, 0)
     _memory(service_conn, device, "frontend uses tailwind", 0.9, 0)  # no shared term
@@ -71,22 +70,33 @@ def test_context_fuses_ranks_with_bounded_priors_and_drops_restatements(
         service_conn, device, "database migrations use supabase cli old", 1.0, 0, superseded=True
     )
 
-    items = _context(client, device, "database migrations supabase cli", k=3)
-    assert [m["content"] for m in items] == [
+    items = _context(client, device, "database migrations supabase cli", k=5)
+    assert {m["content"] for m in items} == {
         "database migrations use supabase cli",
+        "database migrations use supabase cli locally",
         "database migrations use supabase",
-    ]
+    }
     scores = [m["score"] for m in items]
     assert scores == sorted(scores, reverse=True)
-    assert items[0]["relevance"] > items[1]["relevance"]
-    for m in items:
-        assert m["score"] == pytest.approx(m["relevance"] * prior(m["confidence"], m["recency"]))
+    assert all(0.0 < score <= 1.0 for score in scores)
+    assert not {"recency", "relevance"} & items[0].keys()
 
     used = service_conn.execute(
         "select count(*) from public.memories where last_used_at is not null"
     ).fetchone()
     assert used is not None
-    assert used[0] == 2
+    assert used[0] == 3
+
+
+def test_an_old_confident_match_is_not_buried_by_fresh_weak_ones(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    """Age and confidence do not scale the score: the best match stays first."""
+    _memory(service_conn, device, "hotfix branches start from the release tag", 0.3, 400)
+    for i in range(12):
+        _memory(service_conn, device, f"hotfix lunch note {i}", 1.0, 0)
+    first = _context(client, device, "hotfix branches start from the release tag", k=5)[0]
+    assert first["content"] == "hotfix branches start from the release tag"
 
 
 def test_full_text_finds_stemmed_terms_the_vector_misses(
@@ -98,7 +108,7 @@ def test_full_text_finds_stemmed_terms_the_vector_misses(
     (found,) = _context(client, device, "apply migration", k=5)
     assert found["content"] == "Migrations are applied in order"
     assert found["similarity"] == 0.0  # no shared token for the hashed bag-of-words vector
-    assert found["relevance"] == pytest.approx(0.5)  # first place in the full-text list only
+    assert found["score"] == pytest.approx(0.5)  # first place in the full-text list only
     assert _context(client, device, "the and of", k=5) == []  # stopwords match nothing
 
 
@@ -130,8 +140,7 @@ def test_context_packs_checkpoint_and_memories_under_token_budget(
         headers=device.headers,
         json={"goal": "add retries", "state": "wip", "next_steps": ["write test"]},
     )
-    # Distinct filler per note, so no two notes restate each other (cosine < 0.9), and
-    # one-token words, so every note costs the same whichever two are ranked first.
+    # One-token filler words, so every note costs the same whichever two are ranked first.
     words = ["red", "blue", "green", "black", "white"]
     contents = [f"retries note {word} " + f"{word} " * 20 for word in words]
     for i, content in enumerate(contents):

@@ -642,10 +642,6 @@ export interface components {
             disputed: boolean;
             /** Id */
             id: string;
-            /** Recency */
-            recency: number;
-            /** Relevance */
-            relevance: number;
             /** Scope */
             scope: ("global" | "repo" | "branch") | null;
             /** Score */
@@ -820,7 +816,10 @@ export interface components {
             duplicates: number;
         };
         JsonValue: unknown;
-        /** LearningMerge */
+        /**
+         * LearningMerge
+         * @description Keep one learning and retire the others (same repo); memory-backed ones merge at source.
+         */
         LearningMerge: {
             /**
              * Keep Id
@@ -830,7 +829,10 @@ export interface components {
             /** Merge Ids */
             merge_ids: string[];
         };
-        /** LearningPage */
+        /**
+         * LearningPage
+         * @description One page of learnings, the total matches, and the matches per section.
+         */
         LearningPage: {
             /** Items */
             items: components["schemas"]["LearningRecord"][];
@@ -841,7 +843,10 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** LearningPatch */
+        /**
+         * LearningPatch
+         * @description Edits to one learning: wording, section (pins it) or retired (retire or restore).
+         */
         LearningPatch: {
             /** Content */
             content?: string | null;
@@ -850,7 +855,10 @@ export interface components {
             /** Section */
             section?: ("stack" | "conventions" | "architecture" | "decisions" | "open_work" | "pitfalls") | null;
         };
-        /** LearningRecord */
+        /**
+         * LearningRecord
+         * @description A project-profile entry with its repo and provenance (source memory or checkpoint).
+         */
         LearningRecord: {
             /** Confidence */
             confidence: number;
@@ -903,7 +911,10 @@ export interface components {
             /** Supersedes */
             supersedes: components["schemas"]["MemoryRecord"][];
         };
-        /** MemoryMerge */
+        /**
+         * MemoryMerge
+         * @description Fold merge_ids into keep_id, optionally rewording the keeper.
+         */
         MemoryMerge: {
             /** Content */
             content?: string | null;
@@ -1146,7 +1157,10 @@ export interface components {
             /** Unprocessed Events */
             unprocessed_events: number;
         };
-        /** SimilarMemory */
+        /**
+         * SimilarMemory
+         * @description An active memory that could be merged into the one asked about, with its cosine.
+         */
         SimilarMemory: {
             memory: components["schemas"]["MemoryRecord"];
             /** Similarity */

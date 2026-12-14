@@ -1,20 +1,19 @@
-"""Memory ranking: reciprocal rank fusion of vector and full-text ranks, scaled by bounded
-confidence and recency priors.
+"""Memory ranking: reciprocal rank fusion of vector and full-text ranks.
 
 Relevance comes from two ranked lists over the caller's scope: cosine distance (semantic) and
 ts_rank_cd over an english tsvector (exact terms, stemmed, stopwords ignored). Cosine and
 ts_rank_cd live on unrelated scales, so they are fused by rank (RRF, Cormack et al. 2009, with
 its standard k = 60) instead of by a weighted sum of raw scores, which would need per-corpus
-calibration. The result is normalised so that first place in both lists is 1.0.
+calibration. The score is normalised so that first place in both lists is 1.0.
 
-Confidence and recency are priors, not relevance: each maps into [PRIOR_FLOOR, 1] and the two
-multiply, so together they can lower a result to at most a quarter of its relevance but can
-never zero it out. Before this, score = similarity x confidence x recency let a 30-day
-half-life erase old but still-true conventions and decisions (0.125 after 90 days).
+Nothing else scales it. Confidence and age used to multiply the score; on a rank-fused score
+that is nearly flat between neighbouring ranks (rank 1 in one list is 0.50, rank 10 is 0.44) any
+multiplier outweighs the rank difference, so a fresh weak match beat an old strong one. Staleness
+is handled where it is decided: decay lowers confidence during dreaming, and the reconciler
+supersedes outdated facts. Confidence only breaks exact ties.
 """
 
 from collections.abc import Sequence
-from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -22,7 +21,6 @@ from pydantic import BaseModel
 from somnia.memory.models import MemoryScope, MemoryType
 
 RRF_K = 60
-PRIOR_FLOOR = 0.5
 
 
 class MemoryCandidateRow(BaseModel):
@@ -32,8 +30,6 @@ class MemoryCandidateRow(BaseModel):
     content: str
     confidence: float
     similarity: float
-    created_at: datetime
-    last_used_at: datetime | None
     vector_rank: int | None
     text_rank: int | None
 
@@ -45,15 +41,7 @@ class RankedMemory(BaseModel):
     content: str
     confidence: float
     similarity: float
-    relevance: float
-    recency: float
     score: float
-
-
-def recency_factor(last_activity: datetime, now: datetime, half_life_days: float) -> float:
-    """Exponential decay: 1.0 now, 0.5 after one half-life."""
-    age_days = max((now - last_activity).total_seconds(), 0.0) / 86400.0
-    return float(0.5 ** (age_days / half_life_days))
 
 
 def fused_relevance(vector_rank: int | None, text_rank: int | None) -> float:
@@ -62,31 +50,18 @@ def fused_relevance(vector_rank: int | None, text_rank: int | None) -> float:
     return total / (2.0 / (RRF_K + 1))
 
 
-def prior(confidence: float, recency: float) -> float:
-    def bounded(value: float) -> float:
-        return PRIOR_FLOOR + (1.0 - PRIOR_FLOOR) * min(max(value, 0.0), 1.0)
-
-    return bounded(confidence) * bounded(recency)
-
-
-def rank_memories(
-    rows: Sequence[MemoryCandidateRow], now: datetime, half_life_days: float
-) -> list[RankedMemory]:
-    ranked = []
-    for row in rows:
-        recency = recency_factor(row.last_used_at or row.created_at, now, half_life_days)
-        relevance = fused_relevance(row.vector_rank, row.text_rank)
-        ranked.append(
-            RankedMemory(
-                id=row.id,
-                type=row.type,
-                scope=row.scope,
-                content=row.content,
-                confidence=row.confidence,
-                similarity=max(row.similarity, 0.0),
-                relevance=relevance,
-                recency=recency,
-                score=relevance * prior(row.confidence, recency),
-            )
+def rank_memories(rows: Sequence[MemoryCandidateRow]) -> list[RankedMemory]:
+    """Candidates by fused score, best first; equal scores go to the more confident memory."""
+    ranked = [
+        RankedMemory(
+            id=row.id,
+            type=row.type,
+            scope=row.scope,
+            content=row.content,
+            confidence=row.confidence,
+            similarity=max(row.similarity, 0.0),
+            score=fused_relevance(row.vector_rank, row.text_rank),
         )
-    return sorted(ranked, key=lambda m: (m.score, m.relevance), reverse=True)
+        for row in rows
+    ]
+    return sorted(ranked, key=lambda m: (-m.score, -m.confidence, m.id))
