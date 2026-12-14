@@ -53,6 +53,7 @@ flowchart LR
 | `SOMNIA_AGENT_MAX_RUNTIME_S` | `180` | Wall-clock seconds per user run |
 | `SOMNIA_AGENT_MAX_TOKENS` | `200000` | Total tokens per user run |
 | `SOMNIA_AGENT_BRIEF_MEMORIES` | `60` | Memories changed since the last run included in the brief |
+| `SOMNIA_AGENT_MAX_SESSIONS` | `8` | Sessions per run, oldest first; the rest carry over to the next run |
 
 The bounds are proposals from measured runs (see the PR that introduced them), not final.
 The model connection uses the existing `SOMNIA_LLM_BASE_URL`, `SOMNIA_LLM_API_KEY` and

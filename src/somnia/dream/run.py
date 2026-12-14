@@ -32,15 +32,18 @@ class Proposal(BaseModel):
     review: Review
 
 
-def pending_sessions(conn: Conn, user_id: UUID, repo: str | None) -> list[PendingSession]:
-    """Sessions with undreamt events, each with its newest undreamt event id right now."""
+def pending_sessions(
+    conn: Conn, user_id: UUID, repo: str | None, limit: int | None = None
+) -> list[PendingSession]:
+    """Sessions with undreamt events, oldest first, each with its newest undreamt event id
+    right now; at most `limit` of them (the rest wait for the next dream)."""
     with conn.cursor(row_factory=class_row(PendingSession)) as cur:
         cur.execute(
             "select s.id, s.repo, s.branch, s.git_ref, max(e.id) as through_event_id"
             " from public.sessions s join public.events e on e.session_id = s.id"
             " where s.user_id = %s and not e.dreamed and (%s::text is null or s.repo = %s)"
-            " group by s.id order by min(s.started_at), s.id",
-            (user_id, repo, repo),
+            " group by s.id order by min(s.started_at), s.id limit %s",
+            (user_id, repo, repo, limit),
         )
         return cur.fetchall()
 
@@ -87,7 +90,7 @@ def propose(
     repo: str | None,
 ) -> Proposal:
     """Brief, agent run and review. Read-only: this is all a dry run does."""
-    sessions = pending_sessions(conn, user_id, repo)
+    sessions = pending_sessions(conn, user_id, repo, policy.agent_max_sessions)
     brief = build_brief(conn, user_id, sessions, repo, policy.agent_brief_memories)
     outcome = agent.propose(DreamTools(conn, user_id, embedder), brief)
     review = review_plan(conn, user_id, outcome.plan, sessions)
@@ -120,7 +123,7 @@ def _dream_locked(
     user_id: UUID,
     repo: str | None,
 ) -> tuple[DreamCounts, str | None]:
-    if not pending_sessions(conn, user_id, repo):
+    if not pending_sessions(conn, user_id, repo, 1):
         # Nothing new (another dream may have just finished it): no model call.
         idle = DreamCounts(dream_mode="agent", agent_turns=0, agent_tool_calls=0, agent_tokens=0)
         idle.actions_applied = idle.actions_rejected = 0

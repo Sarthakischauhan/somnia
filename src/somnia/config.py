@@ -62,6 +62,9 @@ class DreamPolicy(BaseModel):
     agent_max_runtime_s: float = Field(default=180.0, gt=0)
     agent_max_tokens: int = Field(default=200_000, ge=1)
     agent_brief_memories: int = Field(default=60, ge=0)  # changed memories in the brief
+    # Oldest sessions first; the rest carry over to the next dream, so a backlog drains in
+    # bounded runs instead of every run hitting a bound and dreaming nothing.
+    agent_max_sessions: int = Field(default=8, ge=1)
 
 
 class WorkerSettings(BaseSettings, DreamPolicy):
