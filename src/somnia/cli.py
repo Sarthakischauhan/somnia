@@ -50,6 +50,9 @@ def _args(arguments: Mapping[str, object]) -> str:
 
 
 def main() -> None:
+    """The `somnia` command. `somnia dream --user <id> [--repo R] [--dry-run]
+    [--mode pipeline|agent]` runs one dream for one user now; a dry run prints the
+    agent's reviewed plan."""
     parser = argparse.ArgumentParser(prog="somnia")
     sub = parser.add_subparsers(dest="command", required=True)
     dream = sub.add_parser("dream", help="run one dream for one user now")

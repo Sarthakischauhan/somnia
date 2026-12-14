@@ -20,6 +20,9 @@ RETIRED_FUNCTIONS = ("public.somnia_absorb_learnings(uuid, real, uuid[])",)
 
 
 def find_violations(conn: Connection[tuple[object, ...]]) -> list[str]:
+    """One message per problem, empty when the deploy is safe: a role the API role is a
+    member of (itself included) that can still UPDATE a revoked project_profile_entries
+    column, or a retired function that still exists."""
     # somnia_api is NOINHERIT and reaches the tables through `set role authenticated`, so
     # the check covers every role it can become, itself included.
     roles = [
@@ -46,6 +49,8 @@ def find_violations(conn: Connection[tuple[object, ...]]) -> list[str]:
 
 
 def main() -> None:
+    """Connect with the service database URL from the environment and exit non-zero on
+    any violation."""
     parser = argparse.ArgumentParser(prog="check-deploy-grants")
     parser.add_argument("--database-env", default="SOMNIA_SERVICE_DATABASE_URL")
     args = parser.parse_args()

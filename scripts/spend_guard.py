@@ -23,10 +23,13 @@ _ENCODING = tiktoken.get_encoding("o200k_base")
 
 
 class SpendCapReachedError(RuntimeError):
-    pass
+    """A reservation was refused: the ledger plus the run's worst case would reach the cap."""
 
 
 class SpendLedger:
+    """An append-only JSONL ledger of real-model runs: each run reserves its worst-case
+    cost before calling the model and settles at its measured cost afterwards."""
+
     def __init__(self, path: Path, cap_usd: Decimal) -> None:
         self.path = path
         self.cap_usd = cap_usd

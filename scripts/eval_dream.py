@@ -157,6 +157,8 @@ def dry_run_sample(args: argparse.Namespace, admin_url: str, ledger: SpendLedger
 
 
 def main() -> None:
+    """Seed the fixture into a throwaway database, dream it with the scripted or real
+    model, and print the scores (real runs go through the spend guard)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=["scripted", "real"], default="scripted")
     parser.add_argument("--model", default="gpt-6-luna")
