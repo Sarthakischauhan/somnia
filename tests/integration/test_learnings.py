@@ -209,3 +209,26 @@ def test_failed_memory_merge_aborts_the_learning_merge(
     assert response.status_code == 409, response.text
     after = _learnings(client, device)
     assert dup["id"] in [item["id"] for item in after]  # not retired: the whole merge rolled back
+
+
+@pytest.mark.usefixtures("profile")
+def test_api_role_cannot_write_entry_confidence_or_sessions(
+    client: TestClient, device: Device, database: TestDatabase
+) -> None:
+    entry = _by_content(_learnings(client, device, repo="acme/api"), "every module is mypy strict")
+    with psycopg.connect(database.api_url, autocommit=True) as conn:
+        for column, value in (("confidence", "0.1"), ("source_session_ids", "'{}'")):
+            with (
+                pytest.raises(psycopg.errors.InsufficientPrivilege),
+                user_transaction(conn, device.user_id),
+            ):
+                conn.execute(
+                    f"update public.project_profile_entries set {column} = {value} where id = %s",
+                    (entry["id"],),
+                )
+        # The columns curation edits stay writable.
+        with user_transaction(conn, device.user_id):
+            conn.execute(
+                "update public.project_profile_entries set section_pinned = false where id = %s",
+                (entry["id"],),
+            )
