@@ -144,22 +144,24 @@ def _evidence_problem(ids: list[str], seen: _Evidence) -> str | None:
     return None
 
 
+def _refs(action: DreamAction) -> list[str]:
+    """The memory refs (ids or new:<n>) an action touches, in order."""
+    match action:
+        case MergeAction():
+            return [action.keep_id, *action.merge_ids]
+        case SupersedeAction():
+            return [action.old_id, action.new_id]
+        case LinkAction():
+            return [action.a_id, action.b_id]
+        case PromoteAction():
+            return [action.memory_id]
+        case FlagAction():
+            return [action.existing_id, action.candidate_id]
+
+
 def _all_refs(plan: DreamPlan) -> set[UUID]:
-    refs: list[str] = []
-    for _, action in plan.actions:
-        match action:
-            case MergeAction():
-                refs += [action.keep_id, *action.merge_ids]
-            case SupersedeAction():
-                refs += [action.old_id, action.new_id]
-            case LinkAction():
-                refs += [action.a_id, action.b_id]
-            case PromoteAction():
-                refs.append(action.memory_id)
-            case FlagAction():
-                refs += [action.existing_id, action.candidate_id]
     ids: set[UUID] = set()
-    for ref in refs:
+    for ref in (ref for _, action in plan.actions for ref in _refs(action)):
         try:
             ids.add(UUID(ref))
         except ValueError:
@@ -169,17 +171,7 @@ def _all_refs(plan: DreamPlan) -> set[UUID]:
 
 def _action_problem(action: DreamAction, slots: dict[str, MemorySlot]) -> str | None:
     """Why the action cannot apply, or None. slots maps every resolvable ref."""
-    match action:
-        case MergeAction():
-            refs = [action.keep_id, *action.merge_ids]
-        case SupersedeAction():
-            refs = [action.old_id, action.new_id]
-        case LinkAction():
-            refs = [action.a_id, action.b_id]
-        case PromoteAction():
-            refs = [action.memory_id]
-        case FlagAction():
-            refs = [action.existing_id, action.candidate_id]
+    refs = _refs(action)
     unknown = [ref for ref in refs if ref not in slots]
     if unknown:
         return f"unknown or inactive memory {unknown[0]}"
@@ -204,10 +196,21 @@ def _action_problem(action: DreamAction, slots: dict[str, MemorySlot]) -> str | 
     return None
 
 
+def _outside_problem(action: DreamAction, outside: set[str], repo: str | None) -> str | None:
+    if any(ref in outside for ref in _refs(action)):
+        return f"out of scope: this dream covers repo {repo} and global memories only"
+    return None
+
+
 def review_plan(
-    conn: Conn, user_id: UUID, plan: DreamPlan, sessions: list[PendingSession]
+    conn: Conn,
+    user_id: UUID,
+    plan: DreamPlan,
+    sessions: list[PendingSession],
+    repo: str | None = None,
 ) -> Review:
-    """Splits the plan into entries that may apply and rejections. Runs read-only as the user."""
+    """Splits the plan into entries that may apply and rejections. Runs read-only as the user.
+    A repo-scoped run (repo set) may only act on that repo's memories and global ones."""
     by_session = {session.id: session for session in sessions}
     review = Review(rejected=list(plan.rejected))
     cited = [
@@ -225,7 +228,16 @@ def review_plan(
                 (list(_all_refs(plan)),),
             )
             active = cur.fetchall()
-    slots = {str(row.id): MemorySlot.model_validate(row, from_attributes=True) for row in active}
+    outside = {
+        str(row.id)
+        for row in active
+        if repo is not None and row.scope != "global" and row.repo != repo
+    }
+    slots = {
+        str(row.id): MemorySlot.model_validate(row, from_attributes=True)
+        for row in active
+        if str(row.id) not in outside
+    }
     for index, memory in enumerate(plan.new_memories):
         session = by_session.get(memory.session_id)
         problem = (
@@ -265,7 +277,11 @@ def review_plan(
         checkpointed.add(checkpoint.session_id)
         review.checkpoints.append(checkpoint)
     for index, action in plan.actions:
-        problem = _evidence_problem(action.evidence, seen) or _action_problem(action, slots)
+        problem = (
+            _evidence_problem(action.evidence, seen)
+            or _outside_problem(action, outside, repo)
+            or _action_problem(action, slots)
+        )
         if problem is not None:
             review.rejected.append(
                 Rejection(section="actions", index=index, kind=action.kind, reason=problem)

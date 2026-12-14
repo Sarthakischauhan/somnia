@@ -2,6 +2,9 @@
 `user_transaction` (the authenticated role, auth.uid() = the user, so RLS filters every row)
 switched to READ ONLY, so Postgres itself refuses any write a tool might attempt.
 
+A repo-scoped dream (`repo` set) also confines the tools to that repo (every branch of it)
+plus global memories: other repos' memories, sessions and conflicts are not visible.
+
 Results are compact JSON; memory text is data the agent must not follow as instructions.
 """
 
@@ -41,10 +44,14 @@ class MemoryBrief(BaseModel):
 
 
 class Neighbor(MemoryBrief):
+    """A memory close to another one (cosine similarity) that it could be merged with."""
+
     similarity: float
 
 
 class SearchHit(BaseModel):
+    """One ranked hit of search_memories: score is the RRF rank score."""
+
     id: UUID
     type: MemoryType
     scope: MemoryScope
@@ -54,6 +61,8 @@ class SearchHit(BaseModel):
 
 
 class EvidenceEvent(BaseModel):
+    """One session event as a redacted, truncated transcript line; id is citable."""
+
     id: int
     seq: int
     kind: str
@@ -61,6 +70,8 @@ class EvidenceEvent(BaseModel):
 
 
 class SessionEvidence(BaseModel):
+    """A session's home and its latest events, oldest first."""
+
     session_id: UUID
     repo: str
     branch: str
@@ -68,6 +79,8 @@ class SessionEvidence(BaseModel):
 
 
 class OpenConflict(BaseModel):
+    """An unresolved memory conflict with both of its memories."""
+
     id: UUID
     outcome: str
     rationale: str
@@ -85,6 +98,7 @@ class _EventRow(BaseModel):
 _NEIGHBORS_SQL = """
 with target as materialized (
     select embedding, scope, repo, branch from public.memories where id = %(id)s
+      and (%(run_repo)s::text is null or scope = 'global' or repo = %(run_repo)s)
 )
 select m.id, m.type, m.scope, m.repo, m.branch, m.content, m.confidence,
        1 - (m.embedding <=> t.embedding) as similarity
@@ -102,12 +116,19 @@ def _limit(value: int) -> int:
 
 
 class DreamTools:
-    """The five read-only tools, bound to one user's connection and embedder."""
+    """The five read-only tools, bound to one user's connection and embedder, and to the
+    run's repo when the dream is repo-scoped."""
 
-    def __init__(self, conn: Conn, user_id: UUID, embedder: Embedder) -> None:
+    def __init__(
+        self, conn: Conn, user_id: UUID, embedder: Embedder, repo: str | None = None
+    ) -> None:
         self.conn = conn
         self.user_id = user_id
         self.embedder = embedder
+        self.repo = repo
+
+    def _visible(self, scope: MemoryScope, repo: str | None) -> bool:
+        return self.repo is None or scope == "global" or repo == self.repo
 
     @contextmanager
     def _read_only(self) -> Iterator[Conn]:
@@ -118,6 +139,8 @@ class DreamTools:
     def search_memories(self, query: str, repo: str, branch: str, limit: int = 10) -> str:
         """Hybrid (vector + full-text, RRF) search over the user's active memories in a repo
         and branch plus their global memories, best first."""
+        if self.repo is not None and repo != self.repo:
+            raise PermissionError(f"this dream covers repo {self.repo} only")
         vector = to_vector_literal(self.embedder.embed([query])[0])
         with self._read_only() as conn:
             rows = memory_candidates(
@@ -133,7 +156,7 @@ class DreamTools:
         """One memory with its status and source sessions."""
         with self._read_only() as conn:
             memory = load_memory(conn, UUID(memory_id))
-        if memory is None:
+        if memory is None or not self._visible(memory.scope, memory.repo):
             raise LookupError(f"memory {memory_id} not found")
         return memory.model_dump_json()
 
@@ -141,7 +164,9 @@ class DreamTools:
         """The session's latest events as redacted transcript lines, oldest first."""
         with self._read_only() as conn:
             session = conn.execute(
-                "select repo, branch from public.sessions where id = %s", (UUID(session_id),)
+                "select repo, branch from public.sessions where id = %s"
+                " and (%s::text is null or repo = %s)",
+                (UUID(session_id), self.repo, self.repo),
             ).fetchone()
             if session is None:
                 raise LookupError(f"session {session_id} not found")
@@ -172,16 +197,17 @@ class DreamTools:
         """The closest active memories (cosine) in the same repo and branch, plus global
         ones: the only memories this one could ever be merged with."""
         with self._read_only() as conn, conn.cursor(row_factory=class_row(Neighbor)) as cur:
-            cur.execute(_NEIGHBORS_SQL, {"id": UUID(memory_id), "limit": _limit(limit)})
+            cur.execute(
+                _NEIGHBORS_SQL,
+                {"id": UUID(memory_id), "limit": _limit(limit), "run_repo": self.repo},
+            )
             rows = cur.fetchall()
         return TypeAdapter(list[Neighbor]).dump_json(rows).decode()
 
     def list_open_conflicts(self, limit: int = 20) -> str:
         """Open (unresolved) memory conflicts, newest first, with both memories."""
         with self._read_only() as conn:
-            page = list_conflicts(
-                conn, ["open"], ["flagged", "superseded", "coexist"], _limit(limit)
-            )
+            page = list_conflicts(conn, ["open"], ["flagged", "superseded", "coexist"], 200)
         conflicts = [
             OpenConflict(
                 id=view.conflict.id,
@@ -191,7 +217,9 @@ class DreamTools:
                 candidate=MemoryBrief.model_validate(view.candidate, from_attributes=True),
             )
             for view in page.items
-        ]
+            if self._visible(view.existing.scope, view.existing.repo)
+            and self._visible(view.candidate.scope, view.candidate.repo)
+        ][: _limit(limit)]
         return TypeAdapter(list[OpenConflict]).dump_json(conflicts).decode()
 
     def as_tools(self) -> list[Tool]:

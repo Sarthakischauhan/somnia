@@ -92,8 +92,8 @@ def propose(
     """Brief, agent run and review. Read-only: this is all a dry run does."""
     sessions = pending_sessions(conn, user_id, repo, policy.agent_max_sessions)
     brief = build_brief(conn, user_id, sessions, repo, policy.agent_brief_memories)
-    outcome = agent.propose(DreamTools(conn, user_id, embedder), brief)
-    review = review_plan(conn, user_id, outcome.plan, sessions)
+    outcome = agent.propose(DreamTools(conn, user_id, embedder, repo), brief)
+    review = review_plan(conn, user_id, outcome.plan, sessions, repo)
     return Proposal(sessions=sessions, brief=brief, outcome=outcome, review=review)
 
 
