@@ -132,7 +132,7 @@ def test_offsets_past_int4_are_refused_not_a_500(
 ) -> None:
     def status(offset: int) -> int:
         response = client.get(path, headers=device.headers, params={**params, "offset": offset})
-        return response.status_code
+        return int(response.status_code)
 
     assert status(MAX_OFFSET) == 200
     assert status(MAX_OFFSET + 1) == 422
