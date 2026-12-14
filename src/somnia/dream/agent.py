@@ -1,6 +1,7 @@
 """One CoreHarness run per user per dream: the agent reads through the read-only tools and
 answers with a JSON plan (see plan.py). Bounds come from DreamPolicy; a run that hits one
-ends with no plan, and nothing is applied."""
+ends with no plan, and nothing is applied. max_tokens is a hard budget: each request's
+output is capped at what is left (see memory/budget.py), so a run stops before it."""
 
 from time import perf_counter
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field, JsonValue
 from somnia.config import DreamPolicy
 from somnia.dream.plan import DreamPlan, parse_plan
 from somnia.dream.tools import DreamTools
+from somnia.memory.budget import TokenBudget
 from somnia.memory.inference import SymphonyLlm
 
 SYSTEM_PROMPT = """You are the dream job of Somnia, a memory service for coding agents.
@@ -68,6 +70,9 @@ class AgentUsage(BaseModel):
 
 
 class AgentOutcome(BaseModel):
+    """The parsed plan of one agent run, its measured usage and steps, and why it stopped
+    early, if it did (then the plan is empty)."""
+
     plan: DreamPlan
     output_text: str
     usage: AgentUsage
@@ -114,6 +119,7 @@ class DreamAgent:
         namespace = llm.model_id.partition(":")[0]
         self.model_id = f"{namespace}:{policy.agent_model}" if policy.agent_model else llm.model_id
         self.reasoning_effort = policy.agent_reasoning_effort
+        self.max_tokens = policy.agent_max_tokens
         self.config = HarnessConfig(
             max_turns=policy.agent_max_turns,
             max_tool_calls=policy.agent_max_tool_calls,
@@ -137,10 +143,13 @@ class DreamAgent:
         started = perf_counter()
         error: str | None = None
         output = ""
+        self.llm.metered.budget = TokenBudget(self.max_tokens) if self.max_tokens else None
         try:
             output = self.llm.runner.run(harness.run(brief, conversation=[])).output_text
         except HarnessLimitExceeded as exc:
             error = f"HarnessLimitExceeded:{exc.limit}"
+        finally:
+            self.llm.metered.budget = None
         usage, steps = _usage_and_steps(sink)
         return AgentOutcome(
             plan=parse_plan(output) if error is None else DreamPlan(),

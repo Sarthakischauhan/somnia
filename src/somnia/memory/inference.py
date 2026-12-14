@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from somnia.config import ProviderSettings
 from somnia.db.vectors import EMBEDDING_DIM
+from somnia.memory.budget import TokenBudget
 from somnia.memory.models import (
     MemoryScope,
     ProfileItem,
@@ -122,6 +123,7 @@ class MeteredProvider(BaseProvider):
         self.namespace = namespace
         self.calls = calls
         self.usage = usage
+        self.budget: TokenBudget | None = None  # set by the dream agent for its run
 
     async def stream(
         self,
@@ -132,11 +134,18 @@ class MeteredProvider(BaseProvider):
         reasoning_effort: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> AsyncGenerator[StreamEvent, None]:
+        budget = self.budget
+        if budget is not None:
+            cap = budget.output_cap(messages, tools)
+            max_output_tokens = cap if max_output_tokens is None else min(cap, max_output_tokens)
         async for event in self.inner.stream(
             model_name, messages, list(tools), max_output_tokens, reasoning_effort, extra_headers
         ):
             if event.type == "usage":
-                self.calls.append(usage_from_event(self.namespace, model_name, event))
+                record = usage_from_event(self.namespace, model_name, event)
+                self.calls.append(record)
+                if budget is not None:
+                    budget.charge(record.input_tokens + record.output_tokens)
                 if self.usage:
                     self.usage(event)
             yield event
@@ -168,7 +177,8 @@ class SymphonyLlm(AbstractContextManager["SymphonyLlm"]):
             namespace = "local"
             provider = LocalProvider(api_key, base_url, transport)
         self.calls: list[UsageRecord] = []
-        self.registry.register(namespace, MeteredProvider(provider, namespace, self.calls, usage))
+        self.metered = MeteredProvider(provider, namespace, self.calls, usage)
+        self.registry.register(namespace, self.metered)
         self.model_id = f"{namespace}:{settings.chat_model}"
         self.timeout = settings.request_timeout_s
         self.resources = ExitStack()
