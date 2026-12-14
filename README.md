@@ -8,7 +8,7 @@ ranked, token-budgeted context.
 The store is Supabase Postgres with pgvector. Harness integrations for Claude Code, Codex,
 and Grok Build live in [`plugins/`](plugins/README.md), on top of the
 [`somnia-agent`](agent/README.md) CLI (hook ingest, session-start context, checkpoints, and
-an MCP server). Any other agent that can send HTTP can use the [API](#api-reference).
+an MCP server). Any other agent that can send HTTP can use the [API](docs/api.md).
 
 To run it locally, start at [Setup](#setup).
 
@@ -129,15 +129,10 @@ completes the task.
 ### Retrieval
 
 `GET /v1/context` returns the latest open checkpoint for the repo and branch, plus memories
-ranked by:
-
-```text
-max(cosine_sim, 0) × confidence × 0.5^(age_days / half_life)
-```
-
-Age counts from `last_used_at`, or from `created_at` when the memory has not been used.
-pgvector pre-selects `k × candidate_pool_factor` nearest neighbours. Python ranks them.
-Greedy packing keeps the checkpoint, then as many top-k memories as fit in `token_budget`.
+ranked by hybrid vector + full-text fusion with bounded confidence and recency priors (see
+[Ranking](#project-profiles-triggers-hybrid-retrieval-conflicts)). Age for recency counts
+from `last_used_at`, or from `created_at` when the memory has not been used. Each ranked
+list takes `k × candidate_pool_factor` candidates from an exact scan of the caller's scope.
 
 Tokens are counted with tiktoken using the configured encoding (`SOMNIA_TOKEN_ENCODING`:
 `o200k_base`, `cl100k_base`, `p50k_base`, or `r50k_base`; default `o200k_base`). There is
@@ -184,124 +179,15 @@ providers behind `typing.Protocol`.
 
 ## API reference
 
-All endpoints except `/healthz` need `Authorization: Bearer <device token>`. Interactive
-docs are at `/docs`.
-
-| Method and path | Body or query | Returns |
-| --- | --- | --- |
-| `POST /v1/sessions` | `{repo, branch, git_ref?}` | `201` session (`device_id` from the token) |
-| `POST /v1/sessions/{id}/events` | `{events: [{seq, kind, payload}]}` (at most 500) | `202 {accepted, duplicates}` |
-| `POST /v1/sessions/{id}/checkpoints` | `{goal, state, next_steps[], files_touched[], git_ref?, pushed}` | `201` checkpoint |
-| `POST /v1/sessions/{id}/close` | | session |
-| `GET /v1/sessions/{id}/status` | | `{session, latest_checkpoint, unprocessed_events}` |
-| `POST /v1/tasks` | `{title, payload?, repo?, branch?, session_id?, priority?}` | `201` task |
-| `POST /v1/tasks/claim` | `lease_seconds=900` | running task, or `204` when the queue is empty |
-| `POST /v1/tasks/{id}/complete` | `{status: done\|failed, result?}` | task |
-| `GET /v1/tasks/{id}/status` | | `{task, latest_checkpoint}` |
-| `GET /v1/context` | `repo`, `branch`, `token_budget?` (tiktoken tokens), `k=10`, `query?` | checkpoint, ranked memories, and token usage |
-| `GET /healthz` | | `{status: ok}` |
-
-`GET /v1/context` responds with `checkpoint`, `token_budget`, `token_encoding`,
-`tokens_used`, and `dropped`. Each memory has `id`, `type`, `scope`, `content`,
-`confidence`, `similarity`, `recency`, and `score`.
-
-Event kinds and payloads:
-
-| Kind | Payload |
-| --- | --- |
-| `message` | `{role: user\|assistant\|system\|tool, content}` |
-| `tool_call` | `{name, input: {}, output?, is_error?}` |
-| `files_touched` | `{paths: [], action: read\|write\|delete}` |
-| `git_ref` | `{ref, pushed?}`. Also updates `sessions.git_ref`. |
-
-Open a session, post one message, then read context:
-
-```bash
-TOKEN=smn_dev_local_token_change_me
-S=$(curl -s -XPOST localhost:8000/v1/sessions \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' \
-  -d '{"repo":"acme/api","branch":"main"}' | jq -r .id)
-curl -XPOST "localhost:8000/v1/sessions/$S/events" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' \
-  -d '{"events":[{"seq":1,"kind":"message","payload":{"role":"user","content":"remember: run uv run pytest"}}]}'
-curl "localhost:8000/v1/context?repo=acme/api&branch=main&token_budget=800" \
-  -H "Authorization: Bearer $TOKEN"
-```
+Agent and session endpoints are listed in [docs/api.md](docs/api.md). Dashboard and
+management endpoints are in the [dashboard README](dashboard/README.md#dashboard-api).
+Interactive docs are at `/docs`.
 
 ## Dashboard (`dashboard/`)
 
-Next.js 15 (App Router, TypeScript strict) with plain shadcn/ui. Navigation is a
-collapsible sidebar. Light and dark themes come from next-themes: system is the default,
-the toggle sits in the sidebar footer, and there is no hydration flash. Radius is
-`--radius: 0.25rem`, and `--border` stays low-contrast in both themes.
-
-Every page is a server component. It calls only the FastAPI service, through a typed client
-generated from the service OpenAPI schema (`openapi-typescript` and `openapi-fetch`).
-The dashboard signs users in with GitHub via Supabase Auth and forwards their verified
-Supabase access token to FastAPI server-to-server. Mutations go through server actions.
-See [dashboard setup](dashboard/README.md) for OAuth, local development, and Vercel. There is
-no shared `SOMNIA_ADMIN_TOKEN` in the dashboard.
-
-| Page | Shows |
-| --- | --- |
-| `/project` | project learnings table across repos: section counts, repo / section filters, search, sort, edit wording or section, retire / restore, merge duplicates within a repo; provenance (memory / checkpoint, sessions) |
-| `/conflicts` | flagged contradictions side by side with **Keep existing / Keep new / Keep both**; history of resolved and auto-reconciled (superseded / coexist) conflicts |
-| `/memories` | sortable table (updated, created, last used, confidence, uses, type, repo) with repo / branch / type / scope filters, content search, include superseded / archived, paging; edit, archive, select-and-merge duplicates |
-| `/memories/[id]` | provenance (`source_session_ids` → sessions), full `superseded_by` chain both ways, edit confidence, archive / restore, similar active memories with **Merge here** |
-| `/dreaming` | `dream_runs` history (sessions, added, merged, superseded, decayed, duration), **Run dream now**, schedule status (worker interval, pg_cron job, last success, pending requests) |
-| `/sessions` | latest checkpoint per repo/branch, task queue counts and recent tasks |
-
-Dashboard routes accept Supabase access tokens when configured, and still accept Somnia
-device tokens for existing API clients. Both credentials are scoped by RLS to their owner.
-Agent session, context, and task routes still require a device token.
-Column grants allow updates to `content`, `embedding`, `type`, `confidence`, `archived_at`,
-`last_used_at`, and `use_count` on memories, and to the curated columns of profile entries.
-Merging runs in `somnia_merge_memories` (security definer, checks ownership). Nothing is
-hard-deleted: delete means archive (memories) or retire (learnings).
-
-| Method and path | Body or query | Returns |
-| --- | --- | --- |
-| `GET /v1/memories` | `repo`, `branch`, `type`, `scope`, `q`, `include_superseded`, `include_archived`, `limit`, `offset`, `sort`, `order` | `{items: Memory[], total}` |
-| `GET /v1/memories/{id}` | | `{memory, sources: Session[], supersedes: Memory[], superseded_by_chain: Memory[]}` |
-| `PATCH /v1/memories/{id}` | `{content?, type?, confidence?: 0..1, archived?: bool}` | memory. New content is re-embedded. Archive is soft (`archived_at`). |
-| `DELETE /v1/memories/{id}` | | archived memory (soft delete) |
-| `POST /v1/memories/merge` | `{keep_id, merge_ids, content?}` | kept memory. Merged rows are superseded by it; it takes their sessions, use counts and the highest confidence. `422` if `keep_id` is listed or a row is not active. |
-| `GET /v1/memories/{id}/similar` | `limit` | `[{memory, similarity}]` active memories in the same scope, most similar first |
-| `GET /v1/project-learnings` | `repo`, `section`, `q`, `include_retired`, `limit`, `offset`, `sort`, `order` | `{items: Learning[], total, sections: {section: count}}` |
-| `PATCH /v1/project-learnings/{id}` | `{content?, section?, retired?: bool}` | learning. Wording is saved on its source memory; a chosen section and a retirement survive profile rebuilds. |
-| `DELETE /v1/project-learnings/{id}` | | retired learning |
-| `POST /v1/project-learnings/merge` | `{keep_id, merge_ids}` | kept learning (same repo). Memory-backed duplicates are merged as memories; others are retired. |
-| `GET /v1/repos` | | `[{repo, branch}]` for filters |
-| `GET /v1/dream-runs` | `limit` | `DreamRun[]` |
-| `POST /v1/dream-runs` | | `202` requested run. The worker picks it up. |
-| `GET /v1/dream-schedule` | | `{pg_cron_schedule, worker_interval_s, last_run, last_success_at, pending_requests}` |
-| `GET /v1/checkpoints/latest` | | latest checkpoint per repo and branch |
-| `GET /v1/tasks` | `status` (repeatable), `limit` | `{counts: {queued, running, done, failed}, items}` |
-| `GET /v1/project-profile` | `repo` | `{repo, version, updated_at, entries: ProfileEntry[]}` (404 before the first build) |
-| `GET /v1/conflicts` | `status` (default `open`), `outcome` (both repeatable), `limit` | `[{conflict, existing: Memory, candidate: Memory}]` |
-| `POST /v1/conflicts/{id}/resolve` | `{resolution: keep_existing \| keep_candidate \| keep_both}` | the resolved conflict (`409` if already resolved) |
-
-Archived memories are excluded from retrieval, dedupe, and decay. Every `dream_runs` row
-that carries stats belongs to one user (RLS is owner-only). A scheduled or pg_cron run
-writes one row per user it processed. `parent_run_id` links those rows to a global request
-marker, which carries no stats (enforced by a CHECK). `started_at` and `finished_at` are
-wall-clock. `logical_now` is the time used for decay.
-
-```bash
-cd dashboard && cp .env.example .env.local && npm ci
-npm run dev   # http://localhost:3000
-
-# Demo data through the real API and dream pipeline. The API must already be running.
-SOMNIA_API_URL=http://127.0.0.1:8000 \
-SOMNIA_ADMIN_TOKEN=smn_dev_local_token_change_me \
-SOMNIA_SERVICE_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
-  uv run python -m scripts.seed_demo
-
-# After changing API models, from dashboard/:
-npm run gen:api
-```
+Next.js App Router dashboard: project learnings, memories, conflicts, dreaming and session
+handoffs. Its pages, the dashboard API endpoints, auth model, and local demo commands are in
+the [dashboard README](dashboard/README.md); setup and deployment are there too.
 
 ## Schema
 
