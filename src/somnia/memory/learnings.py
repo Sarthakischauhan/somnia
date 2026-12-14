@@ -206,14 +206,9 @@ def merge_learnings(conn: Conn, merge: LearningMerge) -> LearningRecord | None:
         " retired_at = now(), updated_at = now() where id = any(%s)",
         ([o.id for o in merged],),
     )
-    # confidence and source_session_ids are not writable by the API role directly; this
-    # security definer function updates only the caller's own entry (migration 14).
+    # confidence and source_session_ids are not writable by the API role; this security
+    # definer function reads them from the entries just retired above (migration 16).
     conn.execute(
-        "select public.somnia_absorb_learnings(%s, %s::real, %s::uuid[])",
-        (
-            keep.id,
-            max(o.confidence for o in merged),
-            [s for o in merged for s in o.source_session_ids],
-        ),
+        "select public.somnia_absorb_learnings(%s, %s::uuid[])", (keep.id, [o.id for o in merged])
     )
     return get_learning(conn, keep.id)
