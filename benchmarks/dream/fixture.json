@@ -203,6 +203,10 @@
    [
     "m-deploy",
     "s-deploy"
+   ],
+   [
+    "b-ruff-a",
+    "b-ruff-b"
    ]
   ],
   "flags": [

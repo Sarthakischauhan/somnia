@@ -59,6 +59,10 @@ class Embedder(Protocol):
 
 
 class ProfileClassifier(Protocol):
+    """Assigns each project-profile item to one section (stack, conventions, architecture,
+    decisions, open work or pitfalls). The pipeline's profile step takes it on its own, without
+    the rest of the LLM interface."""
+
     def classify_profile(self, items: Sequence[ProfileItem]) -> list[ProfileSection]:
         """One project-profile section per item, same order."""
         ...
