@@ -10,12 +10,17 @@ in its own transaction through the existing locked paths:
 - link / flag: rows locked and rechecked, then record_conflict (coexist / flagged).
 
 An action the database refuses (a row merged or archived meanwhile, a cross-scope merge)
-is rejected and logged; nothing is applied silently. The whole apply phase holds the
-user's advisory lock, so it never interleaves with another dream of the same user.
+is rejected and logged; nothing is applied silently. The caller holds `user_dream_lock`
+from before it reads the pending sessions until apply ends, so two dreams of one user never
+interleave; the session writes still recheck under row locks that the events are undreamt,
+so a session another dream (or the pipeline) finished is skipped, not written twice.
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from somnia.db.client import Conn, user_transaction
@@ -51,6 +56,17 @@ class StaleActionError(RuntimeError):
     """A memory the action names was merged, superseded or archived since review."""
 
 
+@contextmanager
+def user_dream_lock(conn: Conn, user_id: UUID) -> Iterator[None]:
+    """The user's session-level advisory lock (the key the pipeline's per-session
+    transactions take too), held from reading the pending sessions to the end of apply."""
+    conn.execute("select pg_advisory_lock(hashtextextended(%s, 0))", (str(user_id),))
+    try:
+        yield
+    finally:
+        conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (str(user_id),))
+
+
 def _lock_active(conn: Conn, user_id: UUID, ids: list[UUID]) -> dict[UUID, MemorySlot]:
     """Locks the rows in id order and returns them; StaleActionError unless all are active."""
     rows = conn.execute(
@@ -69,7 +85,11 @@ def _lock_active(conn: Conn, user_id: UUID, ids: list[UUID]) -> dict[UUID, Memor
 
 def _resolve(ref: str, new_ids: dict[str, UUID]) -> UUID:
     """A reviewed ref as a memory id: a `new:<n>` ref of this plan, or an existing id."""
-    return new_ids[ref] if ref.startswith("new:") else UUID(ref)
+    if not ref.startswith("new:"):
+        return UUID(ref)
+    if ref not in new_ids:
+        raise StaleActionError(f"{ref} was not written: its session was already dreamt")
+    return new_ids[ref]
 
 
 def _replace_through_conflict(
@@ -208,28 +228,25 @@ def apply_review(
     counts: DreamCounts,
     merge_boost: float,
 ) -> tuple[list[Rejection], list[tuple[UUID, ProfileSection]]]:
-    """Writes the reviewed plan. Returns the rejections raised while applying and the
-    learning sections to set once the profile is rebuilt."""
+    """Writes the reviewed plan; the caller holds `user_dream_lock`. Returns the rejections
+    raised while applying and the learning sections to set once the profile is rebuilt."""
     by_session = {session.id: session for session in sessions}
-    rejected: list[Rejection] = []
     sections: list[tuple[UUID, ProfileSection]] = []
     counts.actions_applied = 0
-    conn.execute("select pg_advisory_lock(hashtextextended(%s, 0))", (str(user_id),))
-    try:
-        ids = _write_sessions(conn, user_id, review, by_session, embedder, now, counts, merge_boost)
-        for index, action in review.actions:
-            try:
-                section = _apply_action(conn, user_id, action, ids, embedder, now, counts)
-            except (StaleActionError, InvalidMergeError) as exc:
-                rejected.append(
-                    Rejection(section="actions", index=index, kind=action.kind, reason=str(exc))
-                )
-                continue
-            counts.actions_applied = (counts.actions_applied or 0) + 1
-            if section is not None:
-                sections.append(section)
-    finally:
-        conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (str(user_id),))
+    ids, rejected = _write_sessions(
+        conn, user_id, review, by_session, embedder, now, counts, merge_boost
+    )
+    for index, action in review.actions:
+        try:
+            section = _apply_action(conn, user_id, action, ids, embedder, now, counts)
+        except (StaleActionError, InvalidMergeError) as exc:
+            rejected.append(
+                Rejection(section="actions", index=index, kind=action.kind, reason=str(exc))
+            )
+            continue
+        counts.actions_applied = (counts.actions_applied or 0) + 1
+        if section is not None:
+            sections.append(section)
     for rejection in rejected:
         log.warning("dream action rejected at apply: %s", rejection.model_dump_json())
     return rejected, sections
@@ -244,15 +261,24 @@ def _write_sessions(
     now: datetime,
     counts: DreamCounts,
     merge_boost: float,
-) -> dict[str, UUID]:
+) -> tuple[dict[str, UUID], list[Rejection]]:
     """New memories (identical active ones absorb the session instead), checkpoints, and the
-    sessions' events marked dreamed, in one transaction. Returns ref -> memory id."""
+    sessions' events marked dreamed, in one transaction. A session whose events are no longer
+    undreamt (another run finished it) is skipped and its entries rejected. Returns
+    ref -> memory id and those rejections."""
     ids: dict[str, UUID] = {}  # new:<n> ref -> memory id
+    rejected: list[Rejection] = []
     contents = [redact_secrets(m.content).text for m in review.new_memories]
     vectors = embedder.embed(contents)
     with conn.transaction():
-        for memory, content, vector in zip(review.new_memories, contents, vectors, strict=True):
+        live = _lock_undreamt(conn, list(by_session.values()))
+        for index, (memory, content, vector) in enumerate(
+            zip(review.new_memories, contents, vectors, strict=True)
+        ):
             session = by_session[memory.session_id]
+            if session.id not in live:
+                rejected.append(_already_dreamt("new_memories", index, memory.type))
+                continue
             candidate = MemoryCandidate(
                 type=memory.type, scope=memory.scope, content=content, confidence=memory.confidence
             )
@@ -268,8 +294,11 @@ def _write_sessions(
                 conn, target, candidate, content, to_vector_literal(vector), [session.id], now
             )
             counts.memories_added += 1
-        for checkpoint in review.checkpoints:
+        for index, checkpoint in enumerate(review.checkpoints):
             session = by_session[checkpoint.session_id]
+            if session.id not in live:
+                rejected.append(_already_dreamt("checkpoints", index, "checkpoint"))
+                continue
             pushed = conn.execute(
                 "select exists (select 1 from public.events where session_id = %s"
                 " and id <= %s and kind = 'git_ref' and (payload->>'pushed')::boolean)",
@@ -293,6 +322,8 @@ def _write_sessions(
             )
             counts.checkpoints_created += 1
         for session in by_session.values():
+            if session.id not in live:
+                continue
             conn.execute(
                 "with done as (update public.events set dreamed = true where session_id = %s"
                 " and id <= %s and not dreamed returning seq)"
@@ -301,4 +332,26 @@ def _write_sessions(
                 (session.id, session.through_event_id, session.id),
             )
             counts.sessions_processed += 1
-    return ids
+    return ids, rejected
+
+
+def _lock_undreamt(conn: Conn, sessions: list[PendingSession]) -> set[UUID]:
+    """Locks the sessions' still-undreamt events up to each one's watermark and returns the
+    sessions that have any; the others were dreamt by another run since they were read."""
+    live: set[UUID] = set()
+    for session in sessions:
+        if conn.execute(
+            "select id from public.events where session_id = %s and id <= %s and not dreamed"
+            " order by id for update",
+            (session.id, session.through_event_id),
+        ).fetchall():
+            live.add(session.id)
+    return live
+
+
+def _already_dreamt(
+    section: Literal["checkpoints", "new_memories"], index: int, kind: str
+) -> Rejection:
+    return Rejection(
+        section=section, index=index, kind=kind, reason="session already dreamt by another run"
+    )

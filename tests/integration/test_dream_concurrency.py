@@ -11,8 +11,10 @@ from pydantic import SecretStr
 from somnia.config import DreamPolicy, ProviderSettings
 from somnia.db.client import Conn
 from somnia.dream.agent import DreamAgent
-from somnia.dream.run import dream_user_with_agent
+from somnia.dream.apply import apply_review
+from somnia.dream.run import dream_user_with_agent, propose
 from somnia.memory.inference import SymphonyLlm
+from somnia.memory.run_log import DreamCounts
 from tests.conftest import FIXED_NOW, TestDatabase
 from tests.fixtures.dream_fixture import load_fixture, seed
 from tests.fixtures.providers import FakeEmbedder
@@ -62,7 +64,8 @@ def test_concurrent_dreams_of_one_user_apply_each_session_once(
         "select count(distinct session_id) from public.events where user_id = %s and not dreamed",
         (user,),
     ).fetchone()
-    assert pending is not None and pending[0] > 0
+    assert pending is not None
+    assert pending[0] > 0
 
     assert _dream_concurrently(database.service_url, user, 2) == []
 
@@ -71,9 +74,11 @@ def test_concurrent_dreams_of_one_user_apply_each_session_once(
         " and source = 'dream' group by 1 order by 1",
         (user,),
     ).fetchall()
+    # Same text in two repos is two facts (the fixture seeds such traps): group by home.
     duplicate_memories = service_conn.execute(
-        "select content, count(*) from public.memories where user_id = %s"
-        " and superseded_by is null and archived_at is null group by 1 having count(*) > 1",
+        "select content, repo, branch, scope, count(*) from public.memories where user_id = %s"
+        " and superseded_by is null and archived_at is null group by 1, 2, 3, 4"
+        " having count(*) > 1",
         (user,),
     ).fetchall()
     print(
@@ -85,3 +90,31 @@ def test_concurrent_dreams_of_one_user_apply_each_session_once(
     assert len(checkpoints) == pending[0]
     assert all(n == 1 for _, n in checkpoints), checkpoints
     assert duplicate_memories == []
+
+
+def test_apply_skips_sessions_dreamt_since_review(service_conn: Conn) -> None:
+    """Defence in depth under the lock: a plan for sessions another run already dreamt
+    writes no checkpoints or memories for them."""
+    seeded = seed(service_conn, load_fixture(), FIXED_NOW)
+    user = seeded.users["main"]
+    with SymphonyLlm(SETTINGS, transport=TRANSPORT) as llm:
+        agent = DreamAgent(llm, POLICY)
+        stale = propose(service_conn, agent, FakeEmbedder(), POLICY, user, None)
+        _, error = dream_user_with_agent(
+            service_conn, agent, FakeEmbedder(), POLICY, FIXED_NOW, user, None
+        )
+    assert error is None
+    before = service_conn.execute(
+        "select (select count(*) from public.checkpoints), (select count(*) from public.memories)"
+    ).fetchone()
+    counts = DreamCounts(dream_mode="agent")
+    late, _ = apply_review(
+        service_conn, user, stale.review, stale.sessions, FakeEmbedder(), FIXED_NOW, counts, 0.1
+    )
+    after = service_conn.execute(
+        "select (select count(*) from public.checkpoints), (select count(*) from public.memories)"
+    ).fetchone()
+    assert after == before
+    assert counts.sessions_processed == 0
+    skipped = {r.section for r in late if r.reason == "session already dreamt by another run"}
+    assert skipped == {"checkpoints", "new_memories"}

@@ -12,11 +12,11 @@ from pydantic import BaseModel
 from somnia.config import DreamPolicy
 from somnia.db.client import Conn
 from somnia.dream.agent import AgentOutcome, DreamAgent
-from somnia.dream.apply import apply_review
+from somnia.dream.apply import apply_review, user_dream_lock
 from somnia.dream.review import PendingSession, Review, review_plan
 from somnia.dream.tools import DreamTools, MemoryBrief
 from somnia.memory.memory_store import decay_unused
-from somnia.memory.models import Embedder
+from somnia.memory.models import Embedder, ProfileSection
 from somnia.memory.profile_builder import SectionByType, profile_repos, rebuild_profile
 from somnia.memory.run_log import DreamCounts
 
@@ -104,7 +104,28 @@ def dream_user_with_agent(
     repo: str | None,
 ) -> tuple[DreamCounts, str | None]:
     """Returns the counts and an error. A run that hit a bound or answered with no usable
-    plan applies nothing and leaves the events undreamt for the next dream."""
+    plan applies nothing and leaves the events undreamt for the next dream. The user's dream
+    lock is held from reading the pending sessions to the end, so a concurrent dream of the
+    same user waits and then sees only what is still undreamt."""
+    with user_dream_lock(conn, user_id):
+        return _dream_locked(conn, agent, embedder, policy, now, user_id, repo)
+
+
+def _dream_locked(
+    conn: Conn,
+    agent: DreamAgent,
+    embedder: Embedder,
+    policy: DreamPolicy,
+    now: datetime,
+    user_id: UUID,
+    repo: str | None,
+) -> tuple[DreamCounts, str | None]:
+    if not pending_sessions(conn, user_id, repo):
+        # Nothing new (another dream may have just finished it): no model call.
+        idle = DreamCounts(dream_mode="agent", agent_turns=0, agent_tool_calls=0, agent_tokens=0)
+        idle.actions_applied = idle.actions_rejected = 0
+        _decay_and_profile(conn, policy, now, user_id, repo, idle, [])
+        return idle, None
     proposal = propose(conn, agent, embedder, policy, user_id, repo)
     outcome, review = proposal.outcome, proposal.review
     counts = DreamCounts(
@@ -134,6 +155,20 @@ def dream_user_with_agent(
     )
     counts.rejected_actions = [*review.rejected, *late]
     counts.actions_rejected = len(counts.rejected_actions)
+    _decay_and_profile(conn, policy, now, user_id, repo, counts, sections)
+    return counts, None
+
+
+def _decay_and_profile(
+    conn: Conn,
+    policy: DreamPolicy,
+    now: datetime,
+    user_id: UUID,
+    repo: str | None,
+    counts: DreamCounts,
+    sections: list[tuple[UUID, ProfileSection]],
+) -> None:
+    """Decay idle memories, rebuild the profiles, then set promoted learning sections."""
     with conn.transaction():
         counts.memories_decayed = decay_unused(
             conn, user_id, now, policy.decay_after_days, policy.decay_factor, policy.min_confidence
@@ -148,4 +183,3 @@ def dream_user_with_agent(
                 " where user_id = %s and source_memory_id = %s and not section_pinned",
                 (section, now, user_id, memory_id),
             )
-    return counts, None
