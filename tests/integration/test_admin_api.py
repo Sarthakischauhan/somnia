@@ -133,7 +133,7 @@ def test_dream_history_trigger_and_schedule(
 ) -> None:
     _seed_chain(client, device, service_conn)
     h = device.headers
-    runs = client.get("/v1/admin/dream-runs", headers=h).json()
+    runs = client.get("/v1/admin/dream-runs", headers=h).json()["items"]
     assert [(r["memories_added"], r["memories_superseded"]) for r in runs] == [(0, 1), (1, 0)]
 
     requested = client.post("/v1/admin/dream-runs", headers=h)
@@ -167,7 +167,7 @@ def test_latest_checkpoints_and_task_queue(
                 headers=h,
                 json={"goal": f"{goal} {repo}@{branch}", "state": "wip"},
             )
-    latest = client.get("/v1/admin/checkpoints/latest", headers=h).json()
+    latest = client.get("/v1/admin/checkpoints/latest", headers=h).json()["items"]
     assert len(latest) == 3
     assert all(c["goal"].startswith("second") for c in latest)
 

@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
+import { Pager } from "@/components/data-table/pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveConflict } from "@/lib/actions";
 import { type ConflictView, type Memory, type Resolution, somnia, unwrap } from "@/lib/api/client";
 import { formatDateTime, shortId } from "@/lib/format";
+import { clampPage, keepParams, readPaging, type Search } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
-
-type Search = Record<string, string | string[] | undefined>;
 
 const RESOLUTIONS: readonly { value: Resolution; label: string }[] = [
   { value: "keep_existing", label: "Keep existing" },
@@ -78,12 +79,31 @@ function ConflictCard({ view }: { view: ConflictView }) {
 export default async function ConflictsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const showResolved = params.status === "resolved";
+  const paging = readPaging(params);
   const api = await somnia();
-  const views = unwrap(
-    await api.GET("/v1/conflicts", {
-      params: { query: showResolved ? { status: ["resolved"] } : { status: ["open"], outcome: ["flagged"] } },
-    }),
-  );
+  const load = (offset: number) =>
+    api
+      .GET("/v1/conflicts", {
+        params: {
+          query: {
+            ...(showResolved ? { status: ["resolved"] } : { status: ["open"], outcome: ["flagged"] }),
+            limit: paging.size,
+            offset,
+          },
+        },
+      })
+      .then(unwrap);
+  const result = await load(paging.offset);
+  const shown = clampPage(paging, result.total);
+  if (shown.page !== paging.page) {
+    const last = new URLSearchParams(keepParams(params, ["page"]));
+    if (shown.page > 1) last.set("page", String(shown.page));
+    redirect(last.size ? "/conflicts?" + last.toString() : "/conflicts");
+  }
+  const views = result.items;
+  const sizeQuery = paging.size === 25 ? "" : `size=${paging.size}`;
+  const flaggedHref = sizeQuery ? `/conflicts?${sizeQuery}` : "/conflicts";
+  const historyHref = `/conflicts?status=resolved${sizeQuery ? "&" + sizeQuery : ""}`;
 
   return (
     <div className="space-y-6">
@@ -95,14 +115,14 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
       </div>
       <div className="flex gap-2">
         <Button size="sm" variant={showResolved ? "outline" : "default"} nativeButton={false}
-            render={<Link href="/conflicts" />}>
+            render={<Link href={flaggedHref} />}>
           Flagged
         </Button>
         <Button
           size="sm"
           variant={showResolved ? "default" : "outline"}
           nativeButton={false}
-            render={<Link href="/conflicts?status=resolved" />}
+            render={<Link href={historyHref} />}
         >
           History
         </Button>
@@ -117,6 +137,7 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
           </p>
         )}
       </div>
+      <Pager path="/conflicts" params={keepParams(params)} page={shown.page} size={shown.size} total={result.total} />
     </div>
   );
 }

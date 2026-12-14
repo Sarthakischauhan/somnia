@@ -59,18 +59,36 @@ def _view(conn: Conn, conflict: ConflictRecord) -> ConflictView:
     return ConflictView(conflict=conflict, existing=existing, candidate=candidate)
 
 
+class ConflictPage(BaseModel):
+    """One page of conflicts and the total matching the status and outcome filters."""
+
+    items: list[ConflictView]
+    total: int
+
+
 def list_conflicts(
-    conn: Conn, statuses: list[ConflictStatus], outcomes: list[ConflictOutcome], limit: int
-) -> list[ConflictView]:
+    conn: Conn,
+    statuses: list[ConflictStatus],
+    outcomes: list[ConflictOutcome],
+    limit: int,
+    offset: int = 0,
+) -> ConflictPage:
+    """Conflicts matching the filters, newest first (id breaks ties), one page at a time."""
     with conn.cursor(row_factory=class_row(ConflictRecord)) as cur:
         cur.execute(
             "select " + _COLUMNS + " from public.memory_conflicts"
             " where status = any(%s) and outcome = any(%s)"
-            " order by created_at desc, id limit %s",
-            (statuses, outcomes, limit),
+            " order by created_at desc, id limit %s offset %s",
+            (statuses, outcomes, limit, offset),
         )
         rows = cur.fetchall()
-    return [_view(conn, row) for row in rows]
+    total = conn.execute(
+        "select count(*) from public.memory_conflicts where status = any(%s) and outcome = any(%s)",
+        (statuses, outcomes),
+    ).fetchone()
+    return ConflictPage(
+        items=[_view(conn, row) for row in rows], total=int(total[0]) if total else 0
+    )
 
 
 def resolve_conflict(conn: Conn, conflict_id: UUID, resolution: Resolution) -> ConflictView | None:

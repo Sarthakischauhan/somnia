@@ -57,7 +57,7 @@ export function FilterSelect(props: {
   );
 }
 
-export function MemoryFilters({ values, repos }: { values: MemoryFilterValues; repos: RepoBranch[] }) {
+export function MemoryFilters({ values, repos, size }: { values: MemoryFilterValues; repos: RepoBranch[]; size?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState(values.q ?? "");
   const appliedQuery = values.q ?? "";
@@ -71,6 +71,8 @@ export function MemoryFilters({ values, repos }: { values: MemoryFilterValues; r
       if (typeof value === "string" && value) params.set(key, value);
       if (value === true) params.set(key, "true");
     }
+    // Keep the page size; a filter change drops page, so it starts again at page 1.
+    if (size) params.set("size", size);
     const queryString = params.toString();
     router.replace(queryString ? `/memories?${queryString}` : "/memories");
   }

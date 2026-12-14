@@ -17,7 +17,7 @@ export interface LearningFilterValues {
   order?: string;
 }
 
-export function LearningFilters({ values, repos }: { values: LearningFilterValues; repos: string[] }) {
+export function LearningFilters({ values, repos, size }: { values: LearningFilterValues; repos: string[]; size?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState(values.q ?? "");
   const debounce = useRef<number | undefined>(undefined);
@@ -28,6 +28,8 @@ export function LearningFilters({ values, repos }: { values: LearningFilterValue
       if (typeof value === "string" && value) params.set(key, value);
       if (value === true) params.set(key, "true");
     }
+    // Keep the page size; a filter change drops page, so it starts again at page 1.
+    if (size) params.set("size", size);
     const queryString = params.toString();
     router.replace(queryString ? `/project?${queryString}` : "/project");
   }

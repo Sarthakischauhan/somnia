@@ -1,4 +1,5 @@
-import { Pager, type SortState } from "@/components/data-table/sort-header";
+import { Pager } from "@/components/data-table/pager";
+import { type SortState } from "@/components/data-table/sort-header";
 import { MemoryTable } from "@/components/memories/memory-table";
 import { ANY_FILTER, MemoryFilters, type MemoryFilterValues } from "@/components/memory-filters";
 import {
@@ -11,12 +12,11 @@ import {
   somnia,
   unwrap,
 } from "@/lib/api/client";
+import { redirect } from "next/navigation";
+
+import { clampPage, keepParams, readPaging, type Search } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
-
-const PAGE_SIZE = 100;
-
-type Search = Record<string, string | string[] | undefined>;
 
 function cleanFilter(value: string | undefined): string | undefined {
   return value && value !== ANY_FILTER ? value : undefined;
@@ -53,7 +53,7 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
   const order = first(params.order) === "asc" ? "asc" : "desc";
   values.sort = sort;
   values.order = order;
-  const offset = Math.max(Number(first(params.offset)) || 0, 0);
+  const paging = readPaging(params);
   const api = await somnia();
   const overview = await api
     .GET("/v1/memories/overview", {
@@ -66,8 +66,8 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
           scope: asScope(values.scope),
           include_superseded: values.include_superseded,
           include_archived: values.include_archived,
-          limit: PAGE_SIZE,
-          offset,
+          limit: paging.size,
+          offset: paging.offset,
           sort,
           order,
         },
@@ -75,22 +75,25 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
     })
     .then(unwrap);
   const page = overview.memories;
-  const current: Record<string, string> = {};
-  for (const [key, value] of Object.entries(params)) {
-    const single = first(value);
-    if (single && key !== "offset") current[key] = single;
-  }
+  const current = keepParams(params, ["page"]);
   const state: SortState = { path: "/memories", params: current, sort, order };
 
+  const shown = clampPage(paging, page.total);
+  if (shown.page !== paging.page) {
+    // Past the last page (rows archived, or a stale link): go to the last page, filters kept.
+    const last = new URLSearchParams(keepParams(params, ["page"]));
+    if (shown.page > 1) last.set("page", String(shown.page));
+    redirect(last.size ? "/memories?" + last.toString() : "/memories");
+  }
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Memories</h1>
         <p className="text-sm text-muted-foreground">{page.total} matching memories</p>
       </div>
-      <MemoryFilters values={values} repos={overview.repos} />
-      <MemoryTable items={page.items} sort={state} />
-      <Pager state={state} offset={offset} limit={PAGE_SIZE} total={page.total} />
+      <MemoryFilters values={values} repos={overview.repos} size={first(params.size)} />
+      <MemoryTable key={shown.page + ":" + shown.size} items={page.items} sort={state} />
+      <Pager path="/memories" params={keepParams(params)} page={shown.page} size={shown.size} total={page.total} />
     </div>
   );
 }

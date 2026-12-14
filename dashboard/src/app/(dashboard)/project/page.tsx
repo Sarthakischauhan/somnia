@@ -1,20 +1,24 @@
 import Link from "next/link";
 
-import { Pager, type SortState } from "@/components/data-table/sort-header";
+import { Pager } from "@/components/data-table/pager";
+import { type SortState } from "@/components/data-table/sort-header";
 import { LearningFilters, type LearningFilterValues } from "@/components/learnings/learning-filters";
 import { LearningTable } from "@/components/learnings/learning-table";
+import { redirect } from "next/navigation";
+
 import { ANY_FILTER } from "@/components/memory-filters";
 import { LEARNING_SORTS, type LearningSort, PROFILE_SECTIONS, type ProfileSection, somnia, unwrap } from "@/lib/api/client";
+import { clampPage, keepParams, readPaging, type Search } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
-
-const PAGE_SIZE = 100;
-
-type Search = Record<string, string | string[] | undefined>;
 
 function first(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
   return single && single !== ANY_FILTER ? single : undefined;
+}
+
+function raw(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function asSection(value: string | undefined): ProfileSection | undefined {
@@ -29,7 +33,7 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const sort = asSort(first(params.sort));
   const order = first(params.order) === "asc" ? "asc" : "desc";
-  const offset = Math.max(Number(first(params.offset)) || 0, 0);
+  const paging = readPaging(params);
   const values: LearningFilterValues = {
     q: first(params.q),
     repo: first(params.repo),
@@ -49,8 +53,8 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
             repo: values.repo,
             section: asSection(values.section),
             include_retired: values.include_retired,
-            limit: PAGE_SIZE,
-            offset,
+            limit: paging.size,
+            offset: paging.offset,
             sort,
             order,
           },
@@ -59,10 +63,12 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
       .then(unwrap),
   ]);
   const repos = [...new Set(repoRows.map((r) => r.repo))];
-  const current: Record<string, string> = {};
-  for (const [key, value] of Object.entries(params)) {
-    const single = first(value);
-    if (single && key !== "offset") current[key] = single;
+  const current = keepParams(params, ["page"]);
+  const shown = clampPage(paging, page.total);
+  if (shown.page !== paging.page) {
+    const last = new URLSearchParams(current);
+    if (shown.page > 1) last.set("page", String(shown.page));
+    redirect(last.size ? "/project?" + last.toString() : "/project");
   }
   const state: SortState = { path: "/project", params: current, sort, order };
 
@@ -78,6 +84,7 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap gap-2 text-sm">
         {PROFILE_SECTIONS.map(({ key, title }) => {
           const next = new URLSearchParams(current);
+          next.delete("page");
           if (values.section === key) next.delete("section");
           else next.set("section", key);
           const query = next.toString();
@@ -92,9 +99,9 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
           );
         })}
       </div>
-      <LearningFilters values={values} repos={repos} />
-      <LearningTable items={page.items} sort={state} />
-      <Pager state={state} offset={offset} limit={PAGE_SIZE} total={page.total} />
+      <LearningFilters values={values} repos={repos} size={raw(params.size)} />
+      <LearningTable key={shown.page + ":" + shown.size} items={page.items} sort={state} />
+      <Pager path="/project" params={keepParams(params)} page={shown.page} size={shown.size} total={page.total} />
     </div>
   );
 }

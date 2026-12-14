@@ -12,6 +12,7 @@ from somnia.db.client import Conn
 from somnia.devices.manage import (
     CreatedDevice,
     DeviceName,
+    DevicePage,
     DeviceRecord,
     create_device,
     list_devices,
@@ -20,6 +21,7 @@ from somnia.devices.manage import (
 from somnia.memory.conflicts import (
     ConflictAlreadyResolvedError,
     ConflictOutcome,
+    ConflictPage,
     ConflictResolution,
     ConflictStatus,
     ConflictView,
@@ -27,6 +29,7 @@ from somnia.memory.conflicts import (
     resolve_conflict,
 )
 from somnia.memory.dream_runs import (
+    DreamRunPage,
     DreamRunRecord,
     DreamSchedule,
     dream_schedule,
@@ -50,8 +53,12 @@ from somnia.memory.manage import (
 from somnia.memory.models import MemoryScope, MemoryType
 from somnia.memory.profile_context import ProjectProfileOut, load_profile
 from somnia.memory.usage import UsageSummary, usage_summary
-from somnia.sessions.models import CheckpointRecord
-from somnia.sessions.overview import TaskQueue, latest_checkpoints, task_queue
+from somnia.sessions.overview import (
+    CheckpointPage,
+    TaskQueue,
+    latest_checkpoints,
+    task_queue,
+)
 
 TaskStatusName = Literal["queued", "running", "done", "failed"]
 
@@ -139,9 +146,11 @@ def build_management_router(
 
     @router.get("/dream-runs")
     def get_dream_runs(
-        db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 50
-    ) -> list[DreamRunRecord]:
-        return list_dream_runs(db, limit)
+        db: Db,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> DreamRunPage:
+        return list_dream_runs(db, limit, offset)
 
     @router.post("/dream-runs", status_code=status.HTTP_202_ACCEPTED)
     def post_dream_run(db: Db) -> DreamRunRecord:
@@ -156,17 +165,23 @@ def build_management_router(
         return usage_summary(db, datetime.now(UTC), days)
 
     @router.get("/checkpoints/latest")
-    def get_latest_checkpoints(db: Db) -> list[CheckpointRecord]:
-        return latest_checkpoints(db)
+    def get_latest_checkpoints(
+        db: Db,
+        limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> CheckpointPage:
+        """Without limit, every repo and branch (the response is still a page)."""
+        return latest_checkpoints(db, limit, offset)
 
     @router.get("/tasks")
     def get_tasks(
         db: Db,
         status_in: Annotated[list[TaskStatusName] | None, Query(alias="status")] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
     ) -> TaskQueue:
         statuses = status_in or ["queued", "running", "done", "failed"]
-        return task_queue(db, statuses, limit)
+        return task_queue(db, statuses, limit, offset)
 
     @router.get("/project-profile")
     def get_project_profile(db: Db, repo: Annotated[str, Query(min_length=1)]) -> ProjectProfileOut:
@@ -181,17 +196,24 @@ def build_management_router(
         status_in: Annotated[list[ConflictStatus] | None, Query(alias="status")] = None,
         outcome: Annotated[list[ConflictOutcome] | None, Query()] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    ) -> list[ConflictView]:
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> ConflictPage:
         return list_conflicts(
             db,
             status_in or ["open"],
             outcome or ["superseded", "coexist", "flagged"],
             limit,
+            offset,
         )
 
     @router.get("/devices")
-    def get_devices(db: Db) -> list[DeviceRecord]:
-        return list_devices(db)
+    def get_devices(
+        db: Db,
+        limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> DevicePage:
+        """Without limit, every device (the response is still a page)."""
+        return list_devices(db, limit, offset)
 
     @router.post("/devices", status_code=status.HTTP_201_CREATED)
     def post_device(body: DeviceName, db: Db) -> CreatedDevice:

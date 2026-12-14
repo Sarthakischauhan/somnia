@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Latest Checkpoints */
+        /**
+         * Get Latest Checkpoints
+         * @description Without limit, every repo and branch (the response is still a page).
+         */
         get: operations["get_latest_checkpoints_v1_checkpoints_latest_get"];
         put?: never;
         post?: never;
@@ -96,7 +99,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Devices */
+        /**
+         * Get Devices
+         * @description Without limit, every device (the response is still a page).
+         */
         get: operations["get_devices_v1_devices_get"];
         put?: never;
         /** Post Device */
@@ -531,6 +537,16 @@ export interface components {
             /** State */
             state: string;
         };
+        /**
+         * CheckpointPage
+         * @description One page of the latest checkpoint per repo and branch, and how many there are.
+         */
+        CheckpointPage: {
+            /** Items */
+            items: components["schemas"]["CheckpointRecord"][];
+            /** Total */
+            total: number;
+        };
         /** CheckpointRecord */
         CheckpointRecord: {
             /** Branch */
@@ -571,6 +587,16 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "closed";
+        };
+        /**
+         * ConflictPage
+         * @description One page of conflicts and the total matching the status and outcome filters.
+         */
+        ConflictPage: {
+            /** Items */
+            items: components["schemas"]["ConflictView"][];
+            /** Total */
+            total: number;
         };
         /** ConflictRecord */
         ConflictRecord: {
@@ -669,6 +695,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * DevicePage
+         * @description One page of devices, newest first, and the total number of devices.
+         */
+        DevicePage: {
+            /** Items */
+            items: components["schemas"]["DeviceRecord"][];
+            /** Total */
+            total: number;
+        };
         /** DeviceRecord */
         DeviceRecord: {
             /**
@@ -685,6 +721,16 @@ export interface components {
             name: string;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /**
+         * DreamRunPage
+         * @description One page of dream runs, newest first, and the total number of runs.
+         */
+        DreamRunPage: {
+            /** Items */
+            items: components["schemas"]["DreamRunRecord"][];
+            /** Total */
+            total: number;
         };
         /** DreamRunRecord */
         DreamRunRecord: {
@@ -1225,11 +1271,16 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** TaskQueue */
+        /**
+         * TaskQueue
+         * @description Task counts by status (all tasks) and one page of the tasks in the requested statuses.
+         */
         TaskQueue: {
             counts: components["schemas"]["TaskCounts"];
             /** Items */
             items: components["schemas"]["TaskRecord"][];
+            /** Total */
+            total: number;
         };
         /** TaskRecord */
         TaskRecord: {
@@ -1400,7 +1451,10 @@ export interface operations {
     };
     get_latest_checkpoints_v1_checkpoints_latest_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -1415,7 +1469,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CheckpointRecord"][];
+                    "application/json": components["schemas"]["CheckpointPage"];
                 };
             };
             /** @description Validation Error */
@@ -1435,6 +1489,7 @@ export interface operations {
                 status?: ("open" | "resolved")[] | null;
                 outcome?: ("superseded" | "coexist" | "flagged")[] | null;
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 authorization?: string | null;
@@ -1450,7 +1505,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConflictView"][];
+                    "application/json": components["schemas"]["ConflictPage"];
                 };
             };
             /** @description Validation Error */
@@ -1541,7 +1596,10 @@ export interface operations {
     };
     get_devices_v1_devices_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -1556,7 +1614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeviceRecord"][];
+                    "application/json": components["schemas"]["DevicePage"];
                 };
             };
             /** @description Validation Error */
@@ -1642,6 +1700,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 authorization?: string | null;
@@ -1657,7 +1716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DreamRunRecord"][];
+                    "application/json": components["schemas"]["DreamRunPage"];
                 };
             };
             /** @description Validation Error */
@@ -2381,6 +2440,7 @@ export interface operations {
             query?: {
                 status?: ("queued" | "running" | "done" | "failed")[] | null;
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 authorization?: string | null;

@@ -69,13 +69,13 @@ hard-deleted: delete means archive (memories) or retire (learnings).
 | `DELETE /v1/project-learnings/{id}` | | retired learning |
 | `POST /v1/project-learnings/merge` | `{keep_id, merge_ids}` | kept learning (same repo). Memory-backed duplicates are merged as memories; others are retired. `409` (nothing changes) if a memory behind one was archived or merged since it was listed. |
 | `GET /v1/repos` | | `[{repo, branch}]` for filters |
-| `GET /v1/dream-runs` | `limit` | `DreamRun[]` |
+| `GET /v1/dream-runs` | `limit`, `offset` | `{items: DreamRun[], total}` |
 | `POST /v1/dream-runs` | | `202` requested run. The worker picks it up. |
 | `GET /v1/dream-schedule` | | `{pg_cron_schedule, worker_interval_s, last_run, last_success_at, pending_requests}` |
-| `GET /v1/checkpoints/latest` | | latest checkpoint per repo and branch |
-| `GET /v1/tasks` | `status` (repeatable), `limit` | `{counts: {queued, running, done, failed}, items}` |
+| `GET /v1/checkpoints/latest` | `limit` (optional: all), `offset` | `{items: Checkpoint[], total}`, latest checkpoint per repo and branch |
+| `GET /v1/tasks` | `status` (repeatable), `limit`, `offset` | `{counts: {queued, running, done, failed}, items, total}` (`total` counts the requested statuses) |
 | `GET /v1/project-profile` | `repo` | `{repo, version, updated_at, entries: ProfileEntry[]}` (404 before the first build) |
-| `GET /v1/conflicts` | `status` (default `open`), `outcome` (both repeatable), `limit` | `[{conflict, existing: Memory, candidate: Memory}]` |
+| `GET /v1/conflicts` | `status` (default `open`), `outcome` (both repeatable), `limit`, `offset` | `{items: [{conflict, existing: Memory, candidate: Memory}], total}` |
 | `POST /v1/conflicts/{id}/resolve` | `{resolution: keep_existing \| keep_candidate \| keep_both}` | the resolved conflict (`409` if already resolved) |
 
 Archived memories are excluded from retrieval, dedupe, and decay. Every `dream_runs` row

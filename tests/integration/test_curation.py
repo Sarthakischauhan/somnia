@@ -329,5 +329,5 @@ def test_merge_settles_open_conflicts_and_redirects_the_rest(
     }
     assert rows[between_them][:2] == ("resolved", "keep_both")
     assert rows[with_third] == ("open", None, third, keep)
-    open_disputes = client.get("/v1/conflicts", headers=device.headers).json()
+    open_disputes = client.get("/v1/conflicts", headers=device.headers).json()["items"]
     assert [c["conflict"]["id"] for c in open_disputes] == [with_third]
