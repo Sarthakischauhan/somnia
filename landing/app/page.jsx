@@ -31,7 +31,7 @@ export default function Page() {
       <main id="top">
         <section className="wrap hero">
           <h1>Memory for your coding agents</h1>
-          <p>Somnia turns every session into memory while your agents sleep. The next one starts where the last one stopped.</p>
+          <p>Start in Claude Code and continue in Codex. Somnia carries the goal, files and next step across sessions.</p>
           <div className="row"><a className="btn" href="#setup">Get started</a><a className="ghost" href={repo}>View on GitHub &rarr;</a></div>
           <AgentLoop basePath={basePath} />
         </section>
@@ -50,7 +50,7 @@ export default function Page() {
         </section>
 
         <section className="wrap section" id="setup">
-          <h2>Connect an agent in a minute.</h2>
+          <h2>Connect your coding agents.</h2>
           <p>Install the CLI once, then add the plugin for each agent you use.</p>
           <AgentSetup basePath={basePath} />
         </section>
@@ -60,11 +60,12 @@ export default function Page() {
           <h2>Give your agents a memory.<br /><span>Tonight.</span></h2>
           <div className="row"><a className="btn" href="#setup">Get started</a><a className="ghost" href={repo}>View on GitHub &rarr;</a></div>
         </section>
+        <p className="wrap guide-link"><a href={`${basePath}/claude-code-to-codex/`}>How to continue a Claude Code task in Codex →</a></p>
       </main>
 
       <footer className="wrap">
         <span className="logo"><img src={`${basePath}/brand/icon.svg`} alt="" />Somnia</span>
-        <span><a href="https://sarchauhan.dev">Built by Sarthak Chauhan</a> · <a href={repo}>GitHub</a></span>
+        <span><a href="https://www.sarchauhan.dev/">Built by Sarthak Chauhan</a> · <a href={repo}>GitHub</a></span>
       </footer>
     </>
   );
