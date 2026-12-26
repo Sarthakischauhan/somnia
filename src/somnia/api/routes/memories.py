@@ -54,6 +54,13 @@ from somnia.memory.manage import (
 )
 from somnia.memory.models import MemoryScope, MemoryType
 from somnia.memory.profile_context import ProjectProfileOut, load_profile
+from somnia.memory.staleness import (
+    AnchoredMemory,
+    StalenessReport,
+    StalenessResult,
+    anchored_memories,
+    apply_staleness,
+)
 from somnia.memory.usage import UsageSummary, usage_summary
 from somnia.sessions.overview import (
     CheckpointPage,
@@ -138,6 +145,20 @@ def build_management_router(
                 order=order,
             ),
         )
+
+    @router.get("/memories/anchored")
+    def get_anchored_memories(
+        db: Db,
+        repo: Annotated[str, Query(min_length=1)],
+        branch: Annotated[str, Query(min_length=1)],
+    ) -> list[AnchoredMemory]:
+        """Active, unexpired memories anchored to files, for the client's git staleness check."""
+        return anchored_memories(db, repo, branch, datetime.now(UTC))
+
+    @router.post("/memories/staleness")
+    def post_staleness(body: StalenessReport, db: Db) -> StalenessResult:
+        """Record the client's verdicts: verified clears a stale mark, stale sets it."""
+        return apply_staleness(db, body, datetime.now(UTC))
 
     @router.get("/memories/{memory_id}")
     def get_memory_detail(memory_id: UUID, db: Db) -> MemoryDetail:
