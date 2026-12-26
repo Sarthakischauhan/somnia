@@ -9,6 +9,9 @@ export interface MemoryEdit {
   content: string;
   type: MemoryType;
   confidence: number;
+  cues?: string[];
+  avoid_when?: string[];
+  on_failure_only?: boolean;
 }
 
 function refreshMemories(memoryId?: string) {
@@ -27,7 +30,14 @@ export async function editMemory(memoryId: string, edit: MemoryEdit): Promise<vo
   unwrap(
     await api.PATCH("/v1/memories/{memory_id}", {
       params: { path: { memory_id: memoryId } },
-      body: { content, type: edit.type, confidence: edit.confidence },
+      body: {
+        content,
+        type: edit.type,
+        confidence: edit.confidence,
+        cues: edit.cues,
+        avoid_when: edit.avoid_when,
+        on_failure_only: edit.on_failure_only,
+      },
     }),
   );
   refreshMemories(memoryId);

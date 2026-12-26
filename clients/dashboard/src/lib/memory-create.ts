@@ -28,6 +28,9 @@ export interface QuickAddForm {
   /** Comma- or newline-separated paths. */
   filePaths: string;
   gitCommit: string;
+  cues: string;
+  avoidWhen: string;
+  onFailureOnly: boolean;
 }
 
 export type QuickAddResult = { ok: true; body: MemoryCreateBody } | { ok: false; error: string };
@@ -39,6 +42,20 @@ export function parseFilePaths(text: string): string[] {
     if (path) seen.add(path);
   }
   return [...seen];
+}
+
+export function parsePhrases(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of text.split(/[\n,]/)) {
+    const item = part.trim();
+    if (!item) continue;
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 function asType(value: string): CreateMemoryType | undefined {
@@ -84,6 +101,9 @@ export function buildQuickAdd(form: QuickAddForm, now: Date = new Date()): Quick
     valid_until: validUntil,
     file_paths: parseFilePaths(form.filePaths),
     git_commit: form.gitCommit.trim() || null,
+    cues: parsePhrases(form.cues),
+    avoid_when: parsePhrases(form.avoidWhen),
+    on_failure_only: form.onFailureOnly,
     confidence: 0.85,
   };
   return { ok: true, body };

@@ -22,6 +22,9 @@ const EMPTY: QuickAddForm = {
   validUntil: "",
   filePaths: "",
   gitCommit: "",
+  cues: "",
+  avoidWhen: "",
+  onFailureOnly: false,
 };
 
 export function QuickAddDialog({ repos }: { repos: string[] }) {
@@ -138,9 +141,23 @@ export function QuickAddDialog({ repos }: { repos: string[] }) {
             <Label htmlFor="quick-add-files">File paths (optional, comma or newline separated)</Label>
             <Textarea id="quick-add-files" className="font-mono text-xs" value={form.filePaths} onChange={(event) => set("filePaths", event.target.value)} />
           </div>
+          <div className="flex flex-wrap gap-3">
+            <div className="grid flex-1 gap-1.5">
+              <Label htmlFor="quick-add-cues">Retrieval cues (optional)</Label>
+              <Input id="quick-add-cues" placeholder="e.g. pytest import error, venv drift" value={form.cues} onChange={(event) => set("cues", event.target.value)} />
+            </div>
+            <div className="grid flex-1 gap-1.5">
+              <Label htmlFor="quick-add-avoid">Avoid when (optional)</Label>
+              <Input id="quick-add-avoid" placeholder="e.g. running in docker" value={form.avoidWhen} onChange={(event) => set("avoidWhen", event.target.value)} />
+            </div>
+          </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.pinned} onChange={(event) => set("pinned", event.target.checked)} />
             Pin this memory so dreaming never decays or silently replaces it
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.onFailureOnly} onChange={(event) => set("onFailureOnly", event.target.checked)} />
+            On failure only (surface only via test-failure fallback recall)
           </label>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="rounded-b-md">

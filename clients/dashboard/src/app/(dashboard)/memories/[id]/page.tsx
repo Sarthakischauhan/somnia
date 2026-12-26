@@ -94,8 +94,23 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
           <span>· used {memory.use_count}×, last {formatDateTime(memory.last_used_at)}</span>
           <span>· created {formatDateTime(memory.created_at)}</span>
           {memory.pinned && <Badge variant="secondary">pinned</Badge>}
+          {memory.on_failure_only && <Badge variant="secondary">on-failure-only</Badge>}
         </div>
         <ProvenanceChips memory={memory} />
+        {(memory.cues.length > 0 || memory.avoid_when.length > 0) && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            {memory.cues.map((cue) => (
+              <Badge key={`cue-${cue}`} variant="outline">
+                cue: {cue}
+              </Badge>
+            ))}
+            {memory.avoid_when.map((rule) => (
+              <Badge key={`avoid-${rule}`} variant="destructive">
+                avoid: {rule}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">

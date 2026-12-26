@@ -214,6 +214,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/memories/fallback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Fallback Recall
+         * @description Test-failure fallback recall: top-1 non-stale repair procedure above min_score.
+         */
+        post: operations["post_fallback_recall_v1_memories_fallback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/memories/merge": {
         parameters: {
             query?: never;
@@ -749,10 +769,22 @@ export interface components {
         };
         /** ContextItem */
         ContextItem: {
+            /**
+             * Avoid When
+             * @default []
+             */
+            avoid_when: string[];
+            /** Branch */
+            branch?: string | null;
             /** Confidence */
             confidence: number;
             /** Content */
             content: string;
+            /**
+             * Cues
+             * @default []
+             */
+            cues: string[];
             /**
              * Disputed
              * @default false
@@ -762,6 +794,11 @@ export interface components {
             disputed_against?: string | null;
             /** Id */
             id: string;
+            /**
+             * On Failure Only
+             * @default false
+             */
+            on_failure_only: boolean;
             /** Scope */
             scope: ("global" | "repo" | "branch") | null;
             /** Score */
@@ -928,6 +965,32 @@ export interface components {
             /** Events */
             events: (components["schemas"]["MessageEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["FilesTouchedEvent"] | components["schemas"]["GitRefEvent"])[];
         };
+        /** FallbackRecallRequest */
+        FallbackRecallRequest: {
+            /** Branch */
+            branch: string;
+            /** Error */
+            error: string;
+            /** Files */
+            files?: string[];
+            /**
+             * Limit
+             * @default 1
+             */
+            limit: number;
+            /**
+             * Min Score
+             * @default 0.25
+             */
+            min_score: number;
+            /** Repo */
+            repo: string;
+        };
+        /** FallbackRecallResponse */
+        FallbackRecallResponse: {
+            /** Memories */
+            memories: components["schemas"]["ContextItem"][];
+        };
         /** FilesTouchedEvent */
         FilesTouchedEvent: {
             /**
@@ -1080,6 +1143,8 @@ export interface components {
         };
         /** MemoryCreate */
         MemoryCreate: {
+            /** Avoid When */
+            avoid_when?: string[];
             /** Branch */
             branch?: string | null;
             /**
@@ -1089,10 +1154,17 @@ export interface components {
             confidence: number;
             /** Content */
             content: string;
+            /** Cues */
+            cues?: string[];
             /** File Paths */
             file_paths?: string[];
             /** Git Commit */
             git_commit?: string | null;
+            /**
+             * On Failure Only
+             * @default false
+             */
+            on_failure_only: boolean;
             /**
              * Pinned
              * @default false
@@ -1159,14 +1231,20 @@ export interface components {
         MemoryPatch: {
             /** Archived */
             archived?: boolean | null;
+            /** Avoid When */
+            avoid_when?: string[] | null;
             /** Confidence */
             confidence?: number | null;
             /** Content */
             content?: string | null;
+            /** Cues */
+            cues?: string[] | null;
             /** File Paths */
             file_paths?: string[] | null;
             /** Git Commit */
             git_commit?: string | null;
+            /** On Failure Only */
+            on_failure_only?: boolean | null;
             /** Pinned */
             pinned?: boolean | null;
             /** Type */
@@ -1178,6 +1256,8 @@ export interface components {
         MemoryRecord: {
             /** Archived At */
             archived_at: string | null;
+            /** Avoid When */
+            avoid_when: string[];
             /** Branch */
             branch: string | null;
             /** Confidence */
@@ -1189,6 +1269,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Cues */
+            cues: string[];
             /** File Paths */
             file_paths: string[];
             /** Git Commit */
@@ -1200,6 +1282,8 @@ export interface components {
             id: string;
             /** Last Used At */
             last_used_at: string | null;
+            /** On Failure Only */
+            on_failure_only: boolean;
             /** Pinned */
             pinned: boolean;
             /** Repo */
@@ -2118,6 +2202,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnchoredMemory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_fallback_recall_v1_memories_fallback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FallbackRecallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FallbackRecallResponse"];
                 };
             };
             /** @description Validation Error */
