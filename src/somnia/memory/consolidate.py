@@ -12,6 +12,7 @@ from somnia.db.vectors import to_vector_literal
 from somnia.ingestion.event_models import EVENT_ADAPTER, FilesTouchedEvent, GitRefEvent
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
+from somnia.memory.dream_protection import is_pinned
 from somnia.memory.dream_provenance import absorb_provenance, set_provenance
 from somnia.memory.memory_store import (
     identical_active,
@@ -159,6 +160,15 @@ def _apply_candidate(
         counts.memories_added += 1
         return
     decision = llm.reconcile(nearest.content, content, candidate.scope)
+    # A pinned memory is never silently rewritten or superseded: ask a human instead.
+    if decision.action in ("merge", "supersede") and is_pinned(conn, nearest.id):
+        decision = decision.model_copy(
+            update={
+                "action": "flag",
+                "content": content,
+                "rationale": f"pinned memory kept for review: {decision.rationale}",
+            }
+        )
     decided = redact_secrets(decision.content).text
     decided_vector = (
         vector if decided == content else to_vector_literal(embedder.embed([decided])[0])
