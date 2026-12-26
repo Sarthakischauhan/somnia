@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MemoryStatusBadge } from "@/components/memory-badges";
+import { LinkedMemories } from "@/components/memories/linked-memories";
 import { ProvenanceChips } from "@/components/memories/provenance-chips";
 import { SimilarMemories } from "@/components/memories/similar-memories";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { setArchived, updateConfidence } from "@/lib/actions";
-import { ApiError, type Memory, somnia, unwrap } from "@/lib/api/client";
+import { ApiError, type ConflictView, type Memory, somnia, unwrap } from "@/lib/api/client";
+import { conflictContext, coexistLinks } from "@/lib/memory-links";
 import { formatDateTime, shortId } from "@/lib/format";
 import { canVerify } from "@/lib/memory-provenance";
 import { forgetMemory, verifyMemory } from "@/lib/memory-review-actions";
@@ -57,6 +59,16 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
   const { memory, sources, supersedes, superseded_by_chain } = detail;
   const archived = memory.archived_at !== null;
   const active = !archived && memory.superseded_by === null;
+  const conflicts: ConflictView[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const batch = unwrap(
+      await api.GET("/v1/conflicts", {
+        params: { query: { status: ["open", "resolved"], outcome: ["coexist", "flagged"], limit: 200, offset } },
+      }),
+    );
+    conflicts.push(...batch.items);
+    if (batch.items.length < 200 || conflicts.length >= batch.total) break;
+  }
   const similar = active
     ? unwrap(await api.GET("/v1/memories/{memory_id}/similar", { params: { path: { memory_id: id } } }))
     : [];
@@ -165,6 +177,8 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
       </div>
+
+      <LinkedMemories linked={coexistLinks(memory.id, conflicts)} disputes={conflictContext(memory.id, conflicts)} />
 
       {active && <SimilarMemories memoryId={memory.id} items={similar} />}
 
