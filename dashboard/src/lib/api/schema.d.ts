@@ -689,7 +689,7 @@ export interface components {
              */
             source: "memory" | "chunk";
             /** Type */
-            type: ("fact" | "decision" | "convention" | "gotcha" | "todo") | null;
+            type: ("fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure") | null;
         };
         /** CreatedDevice */
         CreatedDevice: {
@@ -1025,8 +1025,12 @@ export interface components {
             confidence?: number | null;
             /** Content */
             content?: string | null;
+            /** Pinned */
+            pinned?: boolean | null;
             /** Type */
-            type?: ("fact" | "decision" | "convention" | "gotcha" | "todo") | null;
+            type?: ("fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure") | null;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /** MemoryRecord */
         MemoryRecord: {
@@ -1050,6 +1054,8 @@ export interface components {
             id: string;
             /** Last Used At */
             last_used_at: string | null;
+            /** Pinned */
+            pinned: boolean;
             /** Repo */
             repo: string | null;
             /**
@@ -1065,7 +1071,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "fact" | "decision" | "convention" | "gotcha" | "todo";
+            type: "fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure";
             /**
              * Updated At
              * Format: date-time
@@ -1073,6 +1079,13 @@ export interface components {
             updated_at: string;
             /** Use Count */
             use_count: number;
+            /**
+             * Valid From
+             * Format: date-time
+             */
+            valid_from: string;
+            /** Valid Until */
+            valid_until: string | null;
         };
         /** MessageEvent */
         MessageEvent: {
@@ -1829,7 +1842,7 @@ export interface operations {
             query?: {
                 repo?: string | null;
                 branch?: string | null;
-                type?: ("fact" | "decision" | "convention" | "gotcha" | "todo") | null;
+                type?: ("fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure") | null;
                 scope?: ("global" | "repo" | "branch") | null;
                 q?: string | null;
                 include_superseded?: boolean;
@@ -1907,7 +1920,7 @@ export interface operations {
             query?: {
                 repo?: string | null;
                 branch?: string | null;
-                type?: ("fact" | "decision" | "convention" | "gotcha" | "todo") | null;
+                type?: ("fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure") | null;
                 scope?: ("global" | "repo" | "branch") | null;
                 q?: string | null;
                 include_superseded?: boolean;
