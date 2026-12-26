@@ -61,7 +61,7 @@ def test_hook_configs_parse_with_the_cli(config: str, events: set[str]) -> None:
         for argv in argvs:
             assert argv[0] == "somnia-agent"
             parsed = parser.parse_args(argv[1:])
-            assert parsed.command in {"ingest", "context", "checkpoint"}
+            assert parsed.command in {"ingest", "context", "checkpoint", "compact-context"}
 
 
 def test_context_only_where_the_harness_injects_it() -> None:

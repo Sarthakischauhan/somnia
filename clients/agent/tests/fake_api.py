@@ -24,6 +24,7 @@ class FakeState:
     hang_seconds: float = 0.0
     memory_writes: list[tuple[str, str, dict[str, JsonValue]]] = field(default_factory=list)
     anchored: list[JsonValue] = field(default_factory=list)
+    fallback_memories: list[JsonValue] = field(default_factory=list)
     profile: JsonValue = None
     memories: JsonValue = None
 
@@ -144,6 +145,9 @@ def _handler(state: FakeState) -> type[BaseHTTPRequestHandler]:
             body = self._body()
             state.memory_writes.append((method, path, body))
             parts = path.strip("/").split("/")
+            if parts == ["v1", "memories", "fallback"]:
+                self._send(200, {"memories": state.fallback_memories})
+                return
             if parts == ["v1", "memories", "staleness"]:
                 checks = body.get("checks", [])
                 assert isinstance(checks, list)

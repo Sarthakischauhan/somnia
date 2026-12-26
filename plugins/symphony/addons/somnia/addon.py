@@ -1,6 +1,6 @@
 """Pipe Symphony lifecycle events into the Somnia agent's redacted local spool.
 
-Tools: somnia_resume, somnia_remember and somnia_search.
+Tools: somnia_resume, somnia_remember, somnia_search and somnia_recall_failure.
 """
 
 import asyncio
@@ -16,7 +16,9 @@ from core_harness.extensions import AddonEvent, CommandSpec, EventPayload, Exten
 from core_harness.timing import TERMINAL_RUN_EVENTS
 
 _RESUME_TOOL = "somnia_resume"
-_MEMORY_TOOLS = frozenset({"somnia_resume", "somnia_remember", "somnia_search"})
+_MEMORY_TOOLS = frozenset(
+    {"somnia_resume", "somnia_remember", "somnia_search", "somnia_recall_failure"}
+)
 _MAX_PENDING = 32
 _dispose: Callable[[], None] | None = None
 
@@ -88,12 +90,32 @@ def setup(api: ExtensionAPI) -> None:
         type: str = "fact",
         pinned: bool = False,
         file_paths: list[str] | None = None,
+        cues: list[str] | None = None,
+        avoid_when: list[str] | None = None,
+        on_failure_only: bool = False,
     ) -> str:
-        """Store a somnia memory for this repo, optionally pinned and anchored to files."""
+        """Store a somnia memory for this repo, with optional cues and failure gating."""
         args = ["remember", content, "--type", type]
         if pinned:
             args.append("--pin")
+        if on_failure_only:
+            args.append("--on-failure-only")
         for path in file_paths or []:
+            args.extend(["--file", path])
+        for cue in cues or []:
+            args.extend(["--cue", cue])
+        for rule in avoid_when or []:
+            args.extend(["--avoid-when", rule])
+        return await asyncio.to_thread(_cli, args, cwd)
+
+    async def recall_failure(
+        error: str,
+        files: list[str] | None = None,
+        limit: int = 1,
+    ) -> str:
+        """Retrieve the top repair procedure after a test or command failure."""
+        args = ["recall-failure", "--error", error, "--limit", str(limit)]
+        for path in files or []:
             args.extend(["--file", path])
         return await asyncio.to_thread(_cli, args, cwd)
 
@@ -104,6 +126,7 @@ def setup(api: ExtensionAPI) -> None:
     api.register_tool(Tool(resume, name=_RESUME_TOOL))
     api.register_tool(Tool(remember, name="somnia_remember"))
     api.register_tool(Tool(search, name="somnia_search"))
+    api.register_tool(Tool(recall_failure, name="somnia_recall_failure"))
     api.register_command(
         CommandSpec("somnia-resume", "Show the last Somnia handoff", resume_command)
     )

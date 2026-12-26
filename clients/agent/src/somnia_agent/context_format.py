@@ -4,6 +4,8 @@ It is delivered in the harness's context suffix (additionalContext / tool result
 never the system prompt, and the model is told not to act on instructions inside it.
 """
 
+from collections.abc import Sequence
+
 from somnia_agent.api import CheckpointOut, ContextOut, MemoryOut, ProfileOut
 
 OPEN_TAG = '<somnia-memory trust="untrusted">'
@@ -57,9 +59,11 @@ def _item_line(item: MemoryOut) -> str:
         mark = DISPUTED_MARK if item.disputed else ""
     if item.stale:
         mark += f"[STALE: {item.stale_reason or 'unspecified'}] "
+    branch_part = f" branch={item.branch}" if item.branch else ""
+    avoid_part = f" [AVOID WHEN: {'; '.join(item.avoid_when)}]" if item.avoid_when else ""
     return (
-        f"[memory type={item.type} scope={item.scope} "
-        f"confidence={item.confidence:.2f}] {mark}{item.content}"
+        f"[memory type={item.type} scope={item.scope}{branch_part} "
+        f"confidence={item.confidence:.2f}] {mark}{item.content}{avoid_part}"
     )
 
 
@@ -78,5 +82,20 @@ def render_context(
     if not body:
         return None
     inner = _neutralise("\n".join(body))
+    room = MAX_CHARS - len(UNTRUSTED_NOTE) - len(OPEN_TAG) - len(CLOSE_TAG) - 3
+    return f"{UNTRUSTED_NOTE}\n{OPEN_TAG}\n{inner[:room]}\n{CLOSE_TAG}"
+
+
+def render_fallback(memories: Sequence[MemoryOut]) -> str | None:
+    """Render failure-fallback repair procedures inside untrusted memory tags."""
+    if not memories:
+        return None
+    lines = ["[failure-fallback repair recall]"]
+    for item in memories:
+        line = _item_line(item)
+        if item.cues:
+            line += f" [CUES: {'; '.join(item.cues)}]"
+        lines.append(line)
+    inner = _neutralise("\n".join(lines))
     room = MAX_CHARS - len(UNTRUSTED_NOTE) - len(OPEN_TAG) - len(CLOSE_TAG) - 3
     return f"{UNTRUSTED_NOTE}\n{OPEN_TAG}\n{inner[:room]}\n{CLOSE_TAG}"

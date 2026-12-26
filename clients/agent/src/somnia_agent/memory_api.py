@@ -23,8 +23,12 @@ class MemoryRecordOut(_Response):
     valid_until: str | None = None
     file_paths: list[str] = Field(default_factory=list)
     git_commit: str | None = None
+    branch: str | None = None
     stale_at: str | None = None
     stale_reason: str | None = None
+    cues: list[str] = Field(default_factory=list)
+    avoid_when: list[str] = Field(default_factory=list)
+    on_failure_only: bool = False
 
 
 class AnchoredMemoryOut(_Response):

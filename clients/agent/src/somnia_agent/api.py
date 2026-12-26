@@ -45,8 +45,12 @@ class MemoryOut(_Response):
     confidence: float
     disputed: bool = False
     disputed_against: str | None = None
+    branch: str | None = None
     stale: bool = False
     stale_reason: str | None = None
+    cues: list[str] = Field(default_factory=list)
+    avoid_when: list[str] = Field(default_factory=list)
+    on_failure_only: bool = False
 
 
 class ProfileEntryOut(_Response):
@@ -65,6 +69,10 @@ class OpenTaskOut(_Response):
     id: str
     title: str
     status: str
+
+
+class FallbackRecallOut(_Response):
+    memories: list[MemoryOut] = Field(default_factory=list)
 
 
 class ContextOut(_Response):
@@ -161,6 +169,26 @@ class SomniaClient:
         response = self._http.get("/v1/context", params=query_params)
         response.raise_for_status()
         return ContextOut.model_validate(response.json())
+
+    def fallback_recall(
+        self,
+        repo: str,
+        branch: str,
+        error: str,
+        *,
+        files: Sequence[str] | None = None,
+        limit: int = 1,
+    ) -> FallbackRecallOut:
+        body: dict[str, JsonValue] = {
+            "repo": repo,
+            "branch": branch,
+            "error": error,
+            "files": list(files or []),
+            "limit": limit,
+        }
+        response = self._http.post("/v1/memories/fallback", json=body)
+        response.raise_for_status()
+        return FallbackRecallOut.model_validate(response.json())
 
     def verify(self) -> None:
         self._http.get("/v1/admin/repos").raise_for_status()

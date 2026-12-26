@@ -11,7 +11,13 @@ from mcp.server.mcpserver import MCPServer
 from somnia_agent.api import SomniaClient, make_http
 from somnia_agent.config import detect, load_config
 from somnia_agent.context_format import UNTRUSTED_NOTE, render_context
-from somnia_agent.memory_commands import forget, pin_memory, remember, report_stale
+from somnia_agent.memory_commands import (
+    forget,
+    pin_memory,
+    recall_failure,
+    remember,
+    report_stale,
+)
 from somnia_agent.spool import acked_seq, read_events, read_meta, sessions_root
 
 HTTP_TIMEOUT = 10.0
@@ -63,9 +69,32 @@ def remember_tool(
     pinned: bool = False,
     file_paths: list[str] | None = None,
     valid_days: float | None = None,
+    cues: list[str] | None = None,
+    avoid_when: list[str] | None = None,
+    on_failure_only: bool = False,
 ) -> str:
-    """Store a memory for this repo, anchored to FILE_PATHS and the current git commit."""
-    return remember(content, type, scope, pinned, file_paths or [], valid_days)
+    """Store a memory for this repo, with optional cues, avoid_when rules, and failure gating."""
+    return remember(
+        content,
+        type,
+        scope,
+        pinned,
+        file_paths or [],
+        valid_days,
+        cues=cues or [],
+        avoid_when=avoid_when or [],
+        on_failure_only=on_failure_only,
+    )
+
+
+def recall_for_failure_tool(
+    error: str,
+    files: list[str] | None = None,
+    branch: str | None = None,
+    limit: int = 1,
+) -> str:
+    """Retrieve the top repair procedure after a test or command failure (default limit=1)."""
+    return recall_failure(error, files or [], branch, limit)
 
 
 def forget_tool(memory_id: str, reason: str = "") -> str:
@@ -126,6 +155,7 @@ def build_server() -> MCPServer:
     server.tool(name="forget")(forget_tool)
     server.tool(name="pin_memory")(pin_memory_tool)
     server.tool(name="report_stale")(report_stale_tool)
+    server.tool(name="recall_for_failure")(recall_for_failure_tool)
     return server
 
 
