@@ -123,3 +123,39 @@ def test_disputed_items_carry_a_visible_marker() -> None:
     assert "stack: deploys on fly" in text
     assert f"{DISPUTED_MARK}y" in text
     assert text.count(DISPUTED_MARK) == 2
+
+
+def test_stale_and_disputed_against_markers_are_rendered() -> None:
+    context = ContextOut.model_validate(
+        {
+            "profile": None,
+            "checkpoint": None,
+            "memories": [
+                {
+                    "id": "m1",
+                    "type": "fact",
+                    "scope": "repo",
+                    "content": "deploys use fly",
+                    "confidence": 0.5,
+                    "stale": True,
+                    "stale_reason": "file deleted: deploy.sh",
+                },
+                {
+                    "id": "m2",
+                    "type": "fact",
+                    "scope": "repo",
+                    "content": "deploys do not use fly.io",
+                    "confidence": 0.5,
+                    "disputed": True,
+                    "disputed_against": "deploys use fly.io",
+                },
+            ],
+            "token_budget": 100,
+            "tokens_used": 10,
+            "dropped": 0,
+        }
+    )
+    text = render_context(context)
+    assert text is not None
+    assert "[STALE: file deleted: deploy.sh] deploys use fly" in text
+    assert '[DISPUTED vs: "deploys use fly.io"] deploys do not use fly.io' in text
