@@ -65,7 +65,7 @@ class _ActiveRow(BaseModel):
 
 class _Evidence(BaseModel):
     memories: set[UUID]
-    events: dict[int, UUID]  # event id -> session id
+    events: dict[int, UUID]
     conflicts: set[UUID]
 
 

@@ -118,7 +118,6 @@ class DreamPlan(BaseModel):
 
     checkpoints: list[SessionCheckpoint] = Field(default_factory=list)
     new_memories: list[NewMemory] = Field(default_factory=list)
-    # (index in the agent's actions list, action), so later rejections name the same entry
     actions: list[tuple[int, DreamAction]] = Field(default_factory=list)
     rejected: list[Rejection] = Field(default_factory=list)
 

@@ -47,7 +47,6 @@ class ContextRequest(BaseModel):
 class RetrievalWeights(BaseModel):
     candidate_pool: int
     chunk_weight: float
-    # cosine at or above which a chunk restates a candidate memory and is dropped
     dedupe_similarity: float
 
 

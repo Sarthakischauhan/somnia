@@ -14,9 +14,8 @@ from core_ai.types import Message
 from core_harness import HarnessLimitExceeded
 
 _ENCODING = tiktoken.get_encoding("o200k_base")
-# Room for the provider's per-message framing and tokenizer differences.
 PROMPT_MARGIN = 1.1
-MIN_OUTPUT_TOKENS = 256  # a turn with less room than this would only be cut off
+MIN_OUTPUT_TOKENS = 256
 
 
 def estimate_prompt_tokens(messages: Sequence[Message], tools: Sequence[dict[str, Any]]) -> int:

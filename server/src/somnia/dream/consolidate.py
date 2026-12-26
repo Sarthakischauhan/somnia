@@ -160,7 +160,6 @@ def _apply_candidate(
         counts.memories_added += 1
         return
     decision = llm.reconcile(nearest.content, content, candidate.scope)
-    # A pinned memory is never silently rewritten or superseded: ask a human instead.
     if decision.action in ("merge", "supersede") and is_pinned(conn, nearest.id):
         decision = decision.model_copy(
             update={
@@ -208,7 +207,7 @@ def _apply_candidate(
         )
         outcome = "coexist"
         counts.memories_coexisting += 1
-    else:  # flag: keep both, a human decides
+    else:
         new_id = insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
         outcome = "flagged"
         counts.conflicts_flagged += 1

@@ -29,13 +29,12 @@ def setup(api: ExtensionAPI) -> None:
     pending = BoundedSemaphore(_MAX_PENDING)
 
     def record(run_id: str, event: str, **fields: object) -> None:
-        # Symphony dispatches callbacks inline. Never wait for the CLI or backlog here.
         if not pending.acquire(blocking=False):
             return
         body = {"session_id": run_id, "cwd": str(cwd), "hook_event_name": event, **fields}
         try:
             job = worker.submit(_ingest, body)
-        except RuntimeError:  # addon is shutting down
+        except RuntimeError:
             pending.release()
         else:
             job.add_done_callback(lambda _: pending.release())

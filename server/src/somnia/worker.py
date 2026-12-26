@@ -61,7 +61,6 @@ def _work(
     )
     enqueue_idle_sessions(conn, datetime.now(UTC), settings.idle_minutes)
     enqueue_chunk_thresholds(conn, settings.chunk_threshold)
-    # Claim briefly, then run without holding the row lock through model calls.
     with conn.transaction():
         requested = claim_requested_run(conn)
     if requested is not None:
@@ -82,7 +81,7 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="ingest + dream once, then exit")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    settings = WorkerSettings()  # values come from the environment
+    settings = WorkerSettings()
     provider = ProviderSettings()
     stopped = Event()
 

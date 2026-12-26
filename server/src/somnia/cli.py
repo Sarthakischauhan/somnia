@@ -62,7 +62,7 @@ def main() -> None:
     dream.add_argument("--mode", choices=["pipeline", "agent"], help="override SOMNIA_DREAM_MODE")
     args = parser.parse_args()
 
-    settings = WorkerSettings()  # values come from the environment
+    settings = WorkerSettings()
     if args.mode:
         settings = settings.model_copy(update={"dream_mode": args.mode})
     provider = ProviderSettings()

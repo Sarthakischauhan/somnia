@@ -145,7 +145,6 @@ def _dream_locked(
     repo: str | None,
 ) -> tuple[DreamCounts, str | None]:
     if not pending_sessions(conn, user_id, repo, 1):
-        # Nothing new (another dream may have just finished it): no model call.
         idle = DreamCounts(dream_mode="agent", agent_turns=0, agent_tool_calls=0, agent_tokens=0)
         idle.actions_applied = idle.actions_rejected = 0
         _decay_and_profile(conn, policy, now, user_id, repo, idle, [])

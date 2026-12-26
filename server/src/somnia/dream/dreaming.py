@@ -123,7 +123,6 @@ def _dream_for_user(
     try:
         for session in sessions_needing_dream(conn, user_id, repo):
             with conn.transaction():
-                # Serialize this user without retaining the lock during model calls.
                 conn.execute(
                     "select pg_advisory_xact_lock(hashtextextended(%s, 0))", (str(user_id),)
                 )

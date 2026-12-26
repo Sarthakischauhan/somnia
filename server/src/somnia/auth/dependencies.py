@@ -56,7 +56,6 @@ def resolve_dashboard_user(client: httpx.Client, token: str) -> UUID:
     cached = _dashboard_users.get(token)
     if cached is not None and cached[0] > now:
         return cached[1]
-    # Supabase Auth verifies the token; never derive identity from unverified claims.
     try:
         response = client.get("user", headers={"Authorization": f"Bearer {token}"})
     except httpx.RequestError as exc:

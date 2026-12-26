@@ -17,7 +17,7 @@ def main() -> None:
     create.add_argument("--name", required=True)
     args = parser.parse_args()
 
-    settings = WorkerSettings()  # values come from the environment
+    settings = WorkerSettings()
     token = generate_device_token()
     with psycopg.connect(settings.service_database_url.get_secret_value()) as conn:
         row = conn.execute(

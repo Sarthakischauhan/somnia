@@ -10,8 +10,6 @@ from psycopg.rows import TupleRow
 
 Conn = Connection[TupleRow]
 
-# The largest paging offset accepted (int4). Larger ones are refused as invalid input (422)
-# instead of reaching Postgres, which fails on offsets past bigint with a 500.
 MAX_OFFSET = 2**31 - 1
 
 
