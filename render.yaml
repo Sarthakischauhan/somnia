@@ -27,7 +27,7 @@ services:
   - type: worker
     name: somnia-worker
     runtime: docker
-    dockerCommand: /app/.venv/bin/somnia-worker
+    dockerCommand: /app/server/.venv/bin/somnia-worker
     maxShutdownDelaySeconds: 90
     envVars:
       - fromGroup: somnia-model
