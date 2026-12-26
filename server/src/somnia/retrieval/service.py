@@ -129,12 +129,24 @@ def build_session_context(
     in_profile = frozenset(
         e.source_memory_id for e in packed_profile.items if e.source_memory_id is not None
     )
-    ranked_memories = apply_provenance(rank_memories(memory_rows), memory_rows, request.files)
+    ranked_memories = apply_provenance(
+        rank_memories(memory_rows),
+        memory_rows,
+        request.files,
+        query=query,
+        branch=request.branch,
+    )
     relevant = frozenset(m.id for m in ranked_memories)
     pinned_rows = pinned_memories(conn, request.repo, request.branch, now)
     pinned = [
         memory_item(m, m.id in disputes.disputed)
-        for m in apply_provenance(rank_memories(pinned_rows), pinned_rows, request.files)
+        for m in apply_provenance(
+            rank_memories(pinned_rows),
+            pinned_rows,
+            request.files,
+            query=request.query,
+            branch=request.branch,
+        )
         if m.id not in in_profile
         and m.id not in disputes.withheld
         and (request.query is None or m.id in relevant)
@@ -168,7 +180,13 @@ def build_session_context(
     )
     linked = [
         memory_item(m, m.id in disputes.disputed).model_copy(update={"source": "linked_memory"})
-        for m in apply_provenance(rank_memories(neighbor_rows), neighbor_rows, request.files)
+        for m in apply_provenance(
+            rank_memories(neighbor_rows),
+            neighbor_rows,
+            request.files,
+            query=query,
+            branch=request.branch,
+        )
     ]
     packed_links = pack_under_budget(
         linked,

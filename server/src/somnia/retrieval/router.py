@@ -11,6 +11,11 @@ from somnia.database import Conn
 from somnia.memories.models import Embedder
 from somnia.memories.provenance import normalize_file_paths
 from somnia.memories.tokenizer import TiktokenCounter
+from somnia.retrieval.fallback import (
+    FallbackRecallRequest,
+    FallbackRecallResponse,
+    recall_for_failure,
+)
 from somnia.retrieval.service import (
     ContextRequest,
     RetrievalWeights,
@@ -58,6 +63,17 @@ def build_context_router(
             dedupe_similarity=settings.chunk_dedupe_similarity,
         )
         return build_session_context(db, embedder, request, clock(), weights, counter)
+
+    @router.post("/memories/fallback")
+    def post_fallback_recall(body: FallbackRecallRequest, db: Db) -> FallbackRecallResponse:
+        """Test-failure fallback recall: top-1 non-stale repair procedure above min_score."""
+        return recall_for_failure(
+            db,
+            embedder,
+            body.model_copy(update={"files": normalize_file_paths(body.files)[:MAX_CONTEXT_FILES]}),
+            clock(),
+            candidate_pool=max(body.limit * settings.candidate_pool_factor, 20),
+        )
 
     return router
 
