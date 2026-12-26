@@ -241,13 +241,35 @@ export interface paths {
         post?: never;
         /**
          * Delete Memory
-         * @description Soft delete: memories are archived (archived_at), never removed.
+         * @description Soft delete: memories are archived (archived_at), never removed, and the profile
+         *     entries they back are retired, as with POST /memories/{id}/forget.
          */
         delete: operations["delete_memory_v1_memories__memory_id__delete"];
         options?: never;
         head?: never;
         /** Patch Memory Route */
         patch: operations["patch_memory_route_v1_memories__memory_id__patch"];
+        trace?: never;
+    };
+    "/v1/memories/{memory_id}/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Forget Memory
+         * @description Archive the memory and retire the profile entries it backs. Never deletes.
+         *     Forgetting an archived memory again returns it unchanged.
+         */
+        post: operations["post_forget_memory_v1_memories__memory_id__forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/memories/{memory_id}/similar": {
@@ -860,6 +882,11 @@ export interface components {
             action: "read" | "write" | "delete";
             /** Paths */
             paths: string[];
+        };
+        /** ForgetRequest */
+        ForgetRequest: {
+            /** Reason */
+            reason?: string | null;
         };
         /** GitRefEvent */
         GitRefEvent: {
@@ -2113,6 +2140,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MemoryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_forget_memory_v1_memories__memory_id__forget_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ForgetRequest"] | null;
             };
         };
         responses: {

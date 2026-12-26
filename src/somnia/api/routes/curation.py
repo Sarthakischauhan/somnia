@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 
 from somnia.api.schemas import Offset
 from somnia.db.client import Conn
@@ -25,6 +25,7 @@ from somnia.memory.curation import (
     merge_memories,
     similar_memories,
 )
+from somnia.memory.forget import ForgetRequest, forget_memory
 from somnia.memory.learnings import (
     LearningFilter,
     LearningMerge,
@@ -80,11 +81,21 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
         return found(patched, "memory")
 
+    @router.post("/memories/{memory_id}/forget")
+    def post_forget_memory(
+        memory_id: UUID,
+        db: Db,
+        body: Annotated[ForgetRequest | None, Body()] = None,
+    ) -> MemoryRecord:
+        """Archive the memory and retire the profile entries it backs. Never deletes.
+        Forgetting an archived memory again returns it unchanged."""
+        return found(forget_memory(db, memory_id), "memory")
+
     @router.delete("/memories/{memory_id}")
     def delete_memory(memory_id: UUID, db: Db) -> MemoryRecord:
-        """Soft delete: memories are archived (archived_at), never removed."""
-        archive = MemoryPatch(archived=True)
-        return found(patch_memory(db, memory_id, archive, None), "memory")
+        """Soft delete: memories are archived (archived_at), never removed, and the profile
+        entries they back are retired, as with POST /memories/{id}/forget."""
+        return found(forget_memory(db, memory_id), "memory")
 
     @router.post("/memories/merge")
     def post_merge_memories(body: MemoryMerge, db: Db) -> MemoryRecord:
