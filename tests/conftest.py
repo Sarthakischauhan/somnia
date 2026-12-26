@@ -28,6 +28,8 @@ FIXED_NOW = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
 @dataclass(frozen=True, slots=True)
 class TestDatabase:
+    __test__ = False  # a fixture holder, not a test class, though its name starts with Test
+
     service_url: str
     api_url: str
 
