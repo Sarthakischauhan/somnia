@@ -18,6 +18,7 @@ from somnia.memory.candidates import (
 )
 from somnia.memory.disputes import OpenDisputes, load_open_disputes
 from somnia.memory.hybrid import ContextItem, chunk_items, memory_item, merge_ranked
+from somnia.memory.links import coexist_neighbors, disputed_against
 from somnia.memory.models import Embedder
 from somnia.memory.packing import pack_under_budget
 from somnia.memory.profile_context import (
@@ -26,7 +27,7 @@ from somnia.memory.profile_context import (
     entry_text,
     load_profile,
 )
-from somnia.memory.ranking import rank_memories
+from somnia.memory.ranking import apply_provenance, rank_memories
 from somnia.memory.tokenizer import TiktokenCounter, TokenEncoding
 from somnia.sessions.continuity import latest_open_checkpoint
 from somnia.sessions.models import CheckpointRecord
@@ -40,6 +41,7 @@ class ContextRequest(BaseModel):
     k: int
     query: str | None = None
     checkpoint_first: bool = False
+    files: list[str] = []
 
 
 class RetrievalWeights(BaseModel):
@@ -128,11 +130,12 @@ def build_session_context(
     in_profile = frozenset(
         e.source_memory_id for e in packed_profile.items if e.source_memory_id is not None
     )
-    ranked_memories = rank_memories(memory_rows)
+    ranked_memories = apply_provenance(rank_memories(memory_rows), memory_rows, request.files)
     relevant = frozenset(m.id for m in ranked_memories)
+    pinned_rows = pinned_memories(conn, request.repo, request.branch, now)
     pinned = [
         memory_item(m, m.id in disputes.disputed)
-        for m in rank_memories(pinned_memories(conn, request.repo, request.branch, now))
+        for m in apply_provenance(rank_memories(pinned_rows), pinned_rows, request.files)
         if m.id not in in_profile
         and m.id not in disputes.withheld
         and (request.query is None or m.id in relevant)
@@ -155,9 +158,36 @@ def build_session_context(
     packed_items = pack_under_budget(
         ranked, [i.content for i in ranked], request.token_budget, counter, used
     )
+    served = frozenset(UUID(i.id) for i in packed_items.items if i.source == "memory")
+    neighbor_rows = coexist_neighbors(
+        conn,
+        sorted(served | pinned_ids),
+        request.repo,
+        request.branch,
+        now,
+        served | pinned_ids | in_profile | disputes.withheld,
+    )
+    linked = [
+        memory_item(m, m.id in disputes.disputed).model_copy(update={"source": "linked_memory"})
+        for m in apply_provenance(rank_memories(neighbor_rows), neighbor_rows, request.files)
+    ]
+    packed_links = pack_under_budget(
+        linked,
+        [i.content for i in linked],
+        request.token_budget,
+        counter,
+        packed_items.tokens_used,
+    )
+    against = disputed_against(conn, disputes.against)
+    final_items = [
+        i.model_copy(update={"disputed_against": against.get(UUID(i.id))})
+        if i.source != "chunk" and i.disputed
+        else i
+        for i in [*packed_items.items, *packed_links.items]
+    ]
     used_memory_ids = [
         *in_profile,
-        *(UUID(i.id) for i in packed_items.items if i.source == "memory"),
+        *(UUID(i.id) for i in final_items if i.source != "chunk"),
     ]
     if used_memory_ids:
         conn.execute(
@@ -173,9 +203,9 @@ def build_session_context(
         ),
         checkpoint=checkpoint,
         open_tasks=open_tasks(conn, request.repo, request.branch),
-        memories=packed_items.items,
+        memories=final_items,
         token_budget=request.token_budget,
         token_encoding=counter.encoding_name,
-        tokens_used=packed_items.tokens_used,
-        dropped=dropped + packed_items.dropped,
+        tokens_used=packed_links.tokens_used,
+        dropped=dropped + packed_items.dropped + packed_links.dropped,
     )

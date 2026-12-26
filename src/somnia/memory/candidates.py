@@ -68,7 +68,8 @@ with scoped as materialized (
     from text_matches order by text_score desc, id limit %(limit)s
 )
 select m.id, m.type, m.scope, m.content, m.confidence,
-       1 - (m.embedding <=> %(v)s::extensions.vector) as similarity, v.vector_rank, t.text_rank
+       1 - (m.embedding <=> %(v)s::extensions.vector) as similarity, v.vector_rank, t.text_rank,
+       m.file_paths, m.stale_at, m.stale_reason
 from (select id from vector_ranked union select id from text_ranked) c
 join public.memories m on m.id = c.id
 left join vector_ranked v on v.id = c.id
@@ -172,7 +173,8 @@ def pinned_memories(conn: Conn, repo: str, branch: str, now: datetime) -> list[M
     with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
         cur.execute(
             f"select m.id, m.type, m.scope, m.content, m.confidence, 0.0 as similarity,"
-            f" null::bigint as vector_rank, null::bigint as text_rank"
+            f" null::bigint as vector_rank, null::bigint as text_rank,"
+            f" m.file_paths, m.stale_at, m.stale_reason"
             f" from public.memories m where m.pinned and ({_REPO_SCOPE} or {_GLOBAL_SCOPE})"
             f" order by m.confidence desc, m.id",
             {"repo": repo, "branch": branch, "now": now},

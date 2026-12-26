@@ -19,7 +19,7 @@ from somnia.memory.ranking import RankedMemory, fused_relevance
 
 
 class ContextItem(BaseModel):
-    source: Literal["memory", "chunk"]
+    source: Literal["memory", "chunk", "linked_memory"]
     id: str
     type: MemoryType | None
     scope: MemoryScope | None
@@ -29,6 +29,9 @@ class ContextItem(BaseModel):
     score: float
     session_id: UUID | None
     disputed: bool = False
+    disputed_against: str | None = None
+    stale_reason: str | None = None
+    stale: bool = False
 
 
 def memory_item(memory: RankedMemory, disputed: bool = False) -> ContextItem:
@@ -43,6 +46,8 @@ def memory_item(memory: RankedMemory, disputed: bool = False) -> ContextItem:
         score=memory.score,
         session_id=None,
         disputed=disputed,
+        stale=memory.stale,
+        stale_reason=memory.stale_reason,
     )
 
 

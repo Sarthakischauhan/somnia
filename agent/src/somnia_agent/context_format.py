@@ -52,7 +52,12 @@ def _profile_lines(profile: ProfileOut) -> list[str]:
 def _item_line(item: MemoryOut) -> str:
     if item.source == "chunk":
         return f"[recent session note, not yet consolidated] {item.content}"
-    mark = DISPUTED_MARK if item.disputed else ""
+    if item.disputed and item.disputed_against:
+        mark = f'[DISPUTED vs: "{item.disputed_against}"] '
+    else:
+        mark = DISPUTED_MARK if item.disputed else ""
+    if item.stale:
+        mark += f"[STALE: {item.stale_reason or 'unspecified'}] "
     return (
         f"[memory type={item.type} scope={item.scope} "
         f"confidence={item.confidence:.2f}] {mark}{item.content}"

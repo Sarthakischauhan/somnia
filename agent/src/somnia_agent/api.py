@@ -42,6 +42,9 @@ class MemoryOut(_Response):
     content: str
     confidence: float
     disputed: bool = False
+    disputed_against: str | None = None
+    stale: bool = False
+    stale_reason: str | None = None
 
 
 class ProfileEntryOut(_Response):
