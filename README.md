@@ -1,4 +1,6 @@
-# somnia
+# Somnia · shared memory for Claude Code, Codex and other coding agents
+
+[Explore the sample dashboard](https://somnia.sarchauhan.dev/) · [Connect Claude Code](plugins/claude-code/README.md) · [Connect Codex](plugins/codex/README.md) · [Self-host](#setup)
 
 Somnia is a shared memory service for coding agents. Agents post what they do. A worker
 redacts, chunks, and embeds those events. A scheduled dream consolidates each session into
