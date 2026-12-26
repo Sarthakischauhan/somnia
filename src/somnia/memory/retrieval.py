@@ -1,5 +1,6 @@
 """Session-start context: project profile, then the latest open checkpoint, then the
-top-k memories and undreamt chunks, packed under a tiktoken budget in that priority order
+pinned repo/global memories, then the top-k memories and undreamt chunks, packed under a
+tiktoken budget in that priority order
 (when something must go, the lowest-priority pieces are dropped first)."""
 
 from datetime import datetime
@@ -9,9 +10,14 @@ from pydantic import BaseModel
 
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
-from somnia.memory.candidates import memory_candidates, text_query, undreamt_chunks
+from somnia.memory.candidates import (
+    memory_candidates,
+    pinned_memories,
+    text_query,
+    undreamt_chunks,
+)
 from somnia.memory.disputes import OpenDisputes, load_open_disputes
-from somnia.memory.hybrid import ContextItem, chunk_items, merge_ranked
+from somnia.memory.hybrid import ContextItem, chunk_items, memory_item, merge_ranked
 from somnia.memory.models import Embedder
 from somnia.memory.packing import pack_under_budget
 from somnia.memory.profile_context import (
@@ -85,7 +91,7 @@ def build_session_context(
     counter: TiktokenCounter,
 ) -> SessionContext:
     """Must run inside user_transaction (RLS scopes every query to the caller)."""
-    profile = load_profile(conn, request.repo)
+    profile = load_profile(conn, request.repo, now)
     checkpoint = latest_open_checkpoint(conn, request.repo, request.branch)
     query = request.query or (
         checkpoint_text(checkpoint) if checkpoint else f"{request.repo} {request.branch}"
@@ -96,7 +102,7 @@ def build_session_context(
     memory_rows = [
         row
         for row in memory_candidates(
-            conn, vector, tq, request.repo, request.branch, weights.candidate_pool
+            conn, vector, tq, request.repo, request.branch, weights.candidate_pool, now
         )
         if row.id not in disputes.withheld
     ]
@@ -122,11 +128,21 @@ def build_session_context(
     in_profile = frozenset(
         e.source_memory_id for e in packed_profile.items if e.source_memory_id is not None
     )
-    ranked = merge_ranked(
-        rank_memories(memory_rows),
+    ranked_memories = rank_memories(memory_rows)
+    relevant = frozenset(m.id for m in ranked_memories)
+    pinned = [
+        memory_item(m, m.id in disputes.disputed)
+        for m in rank_memories(pinned_memories(conn, request.repo, request.branch, now))
+        if m.id not in in_profile
+        and m.id not in disputes.withheld
+        and (request.query is None or m.id in relevant)
+    ]
+    pinned_ids = frozenset(UUID(item.id) for item in pinned)
+    ranked = pinned + merge_ranked(
+        ranked_memories,
         chunk_items(chunk_rows, weights.chunk_weight, weights.dedupe_similarity),
         request.k,
-        in_profile,
+        in_profile | pinned_ids,
         disputes.disputed,
     )
     used = packed_profile.tokens_used

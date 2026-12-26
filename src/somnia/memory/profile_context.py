@@ -50,7 +50,9 @@ def entry_text(entry: ProfileEntryOut) -> str:
     return f"[{entry.section}] {entry.content}"
 
 
-def load_profile(conn: Conn, repo: str) -> ProjectProfileOut | None:
+def load_profile(conn: Conn, repo: str, now: datetime | None = None) -> ProjectProfileOut | None:
+    """The profile and its unretired entries. With NOW, entries backed by a memory whose
+    valid_until has passed are left out too."""
     with conn.cursor(row_factory=class_row(_ProfileHead)) as cur:
         cur.execute(
             "select id, repo, version, updated_at from public.project_profiles where repo = %s",
@@ -64,8 +66,11 @@ def load_profile(conn: Conn, repo: str) -> ProjectProfileOut | None:
             "select id, section, content, confidence, source_memory_id, source_checkpoint_id,"
             " source_session_ids, updated_at from public.project_profile_entries"
             " where profile_id = %s and retired_at is null"
+            " and (%s::timestamptz is null or source_memory_id is null or exists ("
+            "   select 1 from public.memories m where m.id = source_memory_id"
+            "   and (m.valid_until is null or m.valid_until > %s::timestamptz)))"
             " order by array_position(%s::text[], section), confidence desc, updated_at desc",
-            (head.id, list(SECTION_PRIORITY)),
+            (head.id, now, now, list(SECTION_PRIORITY)),
         )
         entries = cur.fetchall()
     return ProjectProfileOut(

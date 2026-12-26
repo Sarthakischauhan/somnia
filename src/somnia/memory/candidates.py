@@ -25,7 +25,10 @@ from somnia.memory.ranking import MemoryCandidateRow
 
 _TSV = "to_tsvector('english'::regconfig, {alias}.content)"
 _TSQUERY = "%(tq)s::tsquery"
-_ACTIVE = "m.superseded_by is null and m.archived_at is null"
+_ACTIVE = (
+    "m.superseded_by is null and m.archived_at is null"
+    " and (m.valid_until is null or m.valid_until > %(now)s)"
+)
 _REPO_SCOPE = (
     f"{_ACTIVE} and m.scope <> 'global' and m.repo = %(repo)s"
     " and (m.scope = 'repo' or m.branch = %(branch)s)"
@@ -75,10 +78,11 @@ order by coalesce(v.vector_rank, t.text_rank), m.id
 
 
 def memory_candidates(
-    conn: Conn, vector: str, tq: str | None, repo: str, branch: str, limit: int
+    conn: Conn, vector: str, tq: str | None, repo: str, branch: str, limit: int, now: datetime
 ) -> list[MemoryCandidateRow]:
     """Union of the best LIMIT memories by vector and the best LIMIT by full text, in scope.
-    TQ is the query's tsquery text from text_query (None when the query has no lexemes)."""
+    TQ is the query's tsquery text from text_query (None when the query has no lexemes).
+    Memories whose valid_until is at or before NOW are left out (never deleted)."""
     with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
         cur.execute(
             _MEMORY_SQL,
@@ -88,6 +92,7 @@ def memory_candidates(
                 "repo": repo,
                 "branch": branch,
                 "limit": limit,
+                "now": now,
             },
         )
         return cur.fetchall()
@@ -157,5 +162,19 @@ def undreamt_chunks(
                 "mids": list(memory_ids),
                 "limit": limit,
             },
+        )
+        return cur.fetchall()
+
+
+def pinned_memories(conn: Conn, repo: str, branch: str, now: datetime) -> list[MemoryCandidateRow]:
+    """Active, unexpired pinned memories of the repo (repo or branch scope) and the user's
+    global ones, most confident first. They are packed right after the profile."""
+    with conn.cursor(row_factory=class_row(MemoryCandidateRow)) as cur:
+        cur.execute(
+            f"select m.id, m.type, m.scope, m.content, m.confidence, 0.0 as similarity,"
+            f" null::bigint as vector_rank, null::bigint as text_rank"
+            f" from public.memories m where m.pinned and ({_REPO_SCOPE} or {_GLOBAL_SCOPE})"
+            f" order by m.confidence desc, m.id",
+            {"repo": repo, "branch": branch, "now": now},
         )
         return cur.fetchall()
