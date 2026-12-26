@@ -14,7 +14,9 @@ from somnia_agent.config import DEFAULT_API_URL, AgentConfig, detect, load_confi
 from somnia_agent.context_format import render_context
 from somnia_agent.events import Harness
 from somnia_agent.hooks import hosted_by_another_harness, run_context, run_ingest
+from somnia_agent.memory_commands import MEMORY_SCOPES, MEMORY_TYPES, forget, remember
 from somnia_agent.uploader import run_flush
+from somnia_agent.verify import verify
 
 DEFAULT_HOOK_TIMEOUT = 1.5
 DEFAULT_CONTEXT_TIMEOUT = 2.0
@@ -49,6 +51,22 @@ def build_parser() -> argparse.ArgumentParser:
     resume.add_argument("--cwd", type=Path, default=Path.cwd())
 
     commands.add_parser("flush", help="upload spooled events now")
+
+    remember = commands.add_parser("remember", help="store a memory for this repo")
+    remember.add_argument("text")
+    remember.add_argument("--type", default="fact", choices=MEMORY_TYPES)
+    remember.add_argument("--scope", default="repo", choices=MEMORY_SCOPES)
+    remember.add_argument("--file", action="append", default=[], dest="files")
+    remember.add_argument("--pin", action="store_true")
+    remember.add_argument("--ttl-days", type=float, default=None)
+
+    forget = commands.add_parser("forget", help="archive a memory by id (never deletes)")
+    forget.add_argument("memory_id")
+    forget.add_argument("--reason", default="")
+
+    verify = commands.add_parser("verify", help="check file-anchored memories against local git")
+    verify.add_argument("--cwd", type=Path, default=Path.cwd())
+    verify.add_argument("--quiet", action="store_true")
     commands.add_parser("mcp", help="run the stdio MCP server (needs the [mcp] extra)")
     return parser
 
@@ -93,6 +111,26 @@ def _resume(cwd: Path) -> int:
     return 0
 
 
+def _verify(cwd: Path, quiet: bool) -> int:
+    config = load_config()
+    if config is None:
+        if not quiet:
+            print("Run somnia-agent login on this device first.", file=sys.stderr)
+        return 1
+    try:
+        summary = verify(config, cwd)
+    except httpx.HTTPError as exc:
+        if not quiet:
+            print(f"Could not reach Somnia ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    if not quiet:
+        print(
+            f"checked {summary.checked}: {summary.verified} verified, {summary.stale} stale"
+            + (f", {summary.not_found} not found" if summary.not_found else "")
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     command: str = args.command
@@ -114,6 +152,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _resume(args.cwd)
     if command == "flush":
         return run_flush()
+    if command == "remember":
+        message = remember(args.text, args.type, args.scope, args.pin, args.files, args.ttl_days)
+        print(message)
+        return 0 if message.startswith("remembered ") else 1
+    if command == "forget":
+        message = forget(args.memory_id, args.reason)
+        print(message)
+        return 0 if message.startswith("forgot ") else 1
+    if command == "verify":
+        return _verify(args.cwd, args.quiet)
     from somnia_agent.mcp_server import run_mcp  # optional dependency
 
     return run_mcp()
