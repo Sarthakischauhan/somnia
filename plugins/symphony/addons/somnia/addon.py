@@ -1,4 +1,7 @@
-"""Pipe Symphony lifecycle events into the Somnia agent's redacted local spool."""
+"""Pipe Symphony lifecycle events into the Somnia agent's redacted local spool.
+
+Tools: somnia_resume, somnia_remember and somnia_search.
+"""
 
 import asyncio
 import json
@@ -13,6 +16,7 @@ from core_harness.extensions import AddonEvent, CommandSpec, EventPayload, Exten
 from core_harness.timing import TERMINAL_RUN_EVENTS
 
 _RESUME_TOOL = "somnia_resume"
+_MEMORY_TOOLS = frozenset({"somnia_resume", "somnia_remember", "somnia_search"})
 _MAX_PENDING = 32
 _dispose: Callable[[], None] | None = None
 
@@ -57,7 +61,7 @@ def setup(api: ExtensionAPI) -> None:
 
         tool_name = payload.get("tool_name")
         call_id = payload.get("tool_call_id")
-        if not isinstance(tool_name, str) or tool_name == _RESUME_TOOL:
+        if not isinstance(tool_name, str) or tool_name in _MEMORY_TOOLS:
             return
         if not isinstance(call_id, str):
             return
@@ -80,7 +84,27 @@ def setup(api: ExtensionAPI) -> None:
     async def resume_command(_argument: str) -> str:
         return await resume()
 
+    async def remember(
+        content: str,
+        type: str = "fact",
+        pinned: bool = False,
+        file_paths: list[str] | None = None,
+    ) -> str:
+        """Store a somnia memory for this repo, optionally pinned and anchored to files."""
+        args = ["remember", content, "--type", type]
+        if pinned:
+            args.append("--pin")
+        for path in file_paths or []:
+            args.extend(["--file", path])
+        return await asyncio.to_thread(_cli, args, cwd)
+
+    async def search(query: str, files: list[str] | None = None) -> str:
+        """Search somnia memory for this repo and branch. FILES boosts file-anchored memories."""
+        return await asyncio.to_thread(_search, query, files or [], cwd)
+
     api.register_tool(Tool(resume, name=_RESUME_TOOL))
+    api.register_tool(Tool(remember, name="somnia_remember"))
+    api.register_tool(Tool(search, name="somnia_search"))
     api.register_command(
         CommandSpec("somnia-resume", "Show the last Somnia handoff", resume_command)
     )
@@ -123,6 +147,41 @@ def _ingest(body: dict[str, object]) -> None:
         )
     except (OSError, subprocess.TimeoutExpired, TypeError, ValueError):
         return
+
+
+def _cli(args: list[str], cwd: Path) -> str:
+    try:
+        result = subprocess.run(
+            ["somnia-agent", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "Somnia is unavailable. Check that somnia-agent is installed and reachable."
+    return (result.stdout if result.returncode == 0 else result.stderr).strip()
+
+
+def _search(query: str, files: list[str], cwd: Path) -> str:
+    """Render /v1/context for QUERY through the installed somnia-agent package."""
+    try:
+        from somnia_agent.api import SomniaClient, make_http
+        from somnia_agent.config import detect, load_config
+        from somnia_agent.context_format import render_context
+    except ImportError:
+        return "Somnia is unavailable. Install somnia-agent in this environment."
+    config = load_config()
+    if config is None:
+        return "somnia is not configured on this device: run somnia-agent login."
+    git = detect(cwd)
+    try:
+        with make_http(config, 10.0) as http:
+            context = SomniaClient(http).context(git.repo, git.branch, 1500, 8, query, files=files)
+    except (OSError, ValueError, RuntimeError):
+        return "Somnia is unavailable. Check that somnia-agent is installed and reachable."
+    return render_context(context) or f"No somnia memory yet for {git.repo}@{git.branch}."
 
 
 def _resume(cwd: Path) -> str:
