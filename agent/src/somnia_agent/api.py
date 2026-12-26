@@ -3,6 +3,8 @@
 The agent reads only a subset of API response fields; unknown fields are ignored.
 """
 
+from collections.abc import Sequence
+
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
@@ -142,6 +144,7 @@ class SomniaClient:
         query: str | None,
         *,
         checkpoint_first: bool = False,
+        files: Sequence[str] | None = None,
     ) -> ContextOut:
         params: dict[str, str | int] = {
             "repo": repo,
@@ -153,7 +156,9 @@ class SomniaClient:
             params["checkpoint_first"] = "true"
         if query:
             params["query"] = query
-        response = self._http.get("/v1/context", params=params)
+        query_params: list[tuple[str, str | int | float | bool | None]] = list(params.items())
+        query_params.extend(("files", path) for path in files or [])
+        response = self._http.get("/v1/context", params=query_params)
         response.raise_for_status()
         return ContextOut.model_validate(response.json())
 
