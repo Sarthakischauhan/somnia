@@ -24,6 +24,8 @@ class FakeState:
     hang_seconds: float = 0.0
     memory_writes: list[tuple[str, str, dict[str, JsonValue]]] = field(default_factory=list)
     anchored: list[JsonValue] = field(default_factory=list)
+    profile: JsonValue = None
+    memories: JsonValue = None
 
 
 def context_body() -> dict[str, JsonValue]:
@@ -121,6 +123,13 @@ def _handler(state: FakeState) -> type[BaseHTTPRequestHandler]:
                 self._send(200, context_body())
             elif url.path == "/v1/admin/repos":
                 self._send(200, [])
+            elif url.path == "/v1/project-profile":
+                if state.profile is None:
+                    self._send(404, {"detail": "no profile"})
+                else:
+                    self._send(200, state.profile)
+            elif url.path == "/v1/memories":
+                self._send(200, state.memories or {"items": [], "total": 0})
             elif url.path == "/v1/memories/anchored":
                 state.context_queries.append(parse_qs(url.query))
                 self._send(200, state.anchored)

@@ -15,6 +15,8 @@ from somnia_agent.context_format import render_context
 from somnia_agent.events import Harness
 from somnia_agent.hooks import hosted_by_another_harness, run_context, run_ingest
 from somnia_agent.memory_commands import MEMORY_SCOPES, MEMORY_TYPES, forget, remember
+from somnia_agent.rules import import_markdown, parse_markdown, render_rules
+from somnia_agent.setup_harness import setup_harness
 from somnia_agent.uploader import run_flush
 from somnia_agent.verify import verify
 
@@ -67,6 +69,21 @@ def build_parser() -> argparse.ArgumentParser:
     verify = commands.add_parser("verify", help="check file-anchored memories against local git")
     verify.add_argument("--cwd", type=Path, default=Path.cwd())
     verify.add_argument("--quiet", action="store_true")
+
+    setup = commands.add_parser("setup", help="write hook and MCP config for one harness")
+    setup.add_argument(
+        "--harness",
+        required=True,
+        choices=["claude", "claude-code", "codex", "cursor", "symphony", "grok"],
+    )
+    setup.add_argument("--project", type=Path, default=Path.cwd())
+
+    export = commands.add_parser("export-rules", help="print profile and pinned conventions")
+    export.add_argument("--repo", default=None)
+
+    imp = commands.add_parser("import-markdown", help="import bullet sections as memories")
+    imp.add_argument("path", type=Path)
+    imp.add_argument("--dry-run", action="store_true")
     commands.add_parser("mcp", help="run the stdio MCP server (needs the [mcp] extra)")
     return parser
 
@@ -131,6 +148,45 @@ def _verify(cwd: Path, quiet: bool) -> int:
     return 0
 
 
+def _export_rules(repo: str | None) -> int:
+    config = load_config()
+    if config is None:
+        print("Run somnia-agent login on this device first.", file=sys.stderr)
+        return 1
+    try:
+        with make_http(config, 10.0) as http:
+            print(render_rules(http, repo or detect(Path.cwd()).repo), end="")
+    except httpx.HTTPError as exc:
+        print(f"Could not reach Somnia ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _import_markdown(path: Path, dry_run: bool) -> int:
+    if not path.is_file():
+        print(f"no such file: {path}", file=sys.stderr)
+        return 1
+    memories = parse_markdown(path.read_text(encoding="utf-8"))
+    if dry_run:
+        for memory in memories:
+            print(f"{memory.type}: {memory.content}")
+        print(f"{len(memories)} memories would be imported")
+        return 0
+    config = load_config()
+    if config is None:
+        print("Run somnia-agent login on this device first.", file=sys.stderr)
+        return 1
+    git = detect(Path.cwd())
+    try:
+        with make_http(config, 10.0) as http:
+            written = import_markdown(http, path, git.repo, git.branch, git.ref)
+    except httpx.HTTPError as exc:
+        print(f"Could not import ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    print(f"imported {written} memories")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     command: str = args.command
@@ -162,6 +218,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0 if message.startswith("forgot ") else 1
     if command == "verify":
         return _verify(args.cwd, args.quiet)
+    if command == "setup":
+        name, changed = setup_harness(args.harness, Path.home(), args.project)
+        if name == "symphony":
+            print("Symphony loads the somnia addon from plugins/symphony; no hook file to write.")
+        elif changed:
+            print(f"updated {name}: " + ", ".join(changed))
+        else:
+            print(f"{name} is already set up")
+        return 0
+    if command == "export-rules":
+        return _export_rules(args.repo)
+    if command == "import-markdown":
+        return _import_markdown(args.path, args.dry_run)
     from somnia_agent.mcp_server import run_mcp  # optional dependency
 
     return run_mcp()
