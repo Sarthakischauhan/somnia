@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MemoryStatusBadge } from "@/components/memory-badges";
+import { ProvenanceChips } from "@/components/memories/provenance-chips";
 import { SimilarMemories } from "@/components/memories/similar-memories";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { setArchived, updateConfidence } from "@/lib/actions";
 import { ApiError, type Memory, somnia, unwrap } from "@/lib/api/client";
 import { formatDateTime, shortId } from "@/lib/format";
+import { canVerify } from "@/lib/memory-provenance";
+import { forgetMemory, verifyMemory } from "@/lib/memory-review-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +81,9 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
           </span>
           <span>· used {memory.use_count}×, last {formatDateTime(memory.last_used_at)}</span>
           <span>· created {formatDateTime(memory.created_at)}</span>
+          {memory.pinned && <Badge variant="secondary">pinned</Badge>}
         </div>
+        <ProvenanceChips memory={memory} />
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
@@ -103,6 +108,20 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
                 <Button type="submit">Save</Button>
               </div>
             </form>
+            {canVerify(memory) && (
+              <form action={verifyMemory.bind(null, memory.id, memory.repo)}>
+                <Button type="submit" variant="outline" className="w-full">
+                  Mark verified
+                </Button>
+              </form>
+            )}
+            {active && (
+              <form action={forgetMemory.bind(null, memory.id)}>
+                <Button type="submit" variant="outline" className="w-full">
+                  Forget
+                </Button>
+              </form>
+            )}
             <form action={setArchived.bind(null, memory.id, !archived)}>
               <Button type="submit" variant={archived ? "outline" : "destructive"} className="w-full">
                 {archived ? "Restore" : "Archive"}
@@ -117,6 +136,18 @@ export default async function MemoryDetailPage({ params }: { params: Promise<{ i
             <CardDescription>source_session_ids: sessions this memory was consolidated from</CardDescription>
           </CardHeader>
           <CardContent>
+            <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted-foreground">Files</dt>
+              <dd className="font-mono text-xs">{memory.file_paths.length ? memory.file_paths.join(", ") : "none"}</dd>
+              <dt className="text-muted-foreground">Commit</dt>
+              <dd className="font-mono text-xs">{memory.git_commit ?? "none"}</dd>
+              <dt className="text-muted-foreground">Verified</dt>
+              <dd>{memory.verified_at ? formatDateTime(memory.verified_at) : "never"}</dd>
+              <dt className="text-muted-foreground">Stale</dt>
+              <dd>{memory.stale_at ? `${formatDateTime(memory.stale_at)}${memory.stale_reason ? ` · ${memory.stale_reason}` : ""}` : "no"}</dd>
+              <dt className="text-muted-foreground">Expires</dt>
+              <dd>{memory.valid_until ? formatDateTime(memory.valid_until) : "never"}</dd>
+            </dl>
             <ul className="space-y-2 text-sm">
               {sources.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">

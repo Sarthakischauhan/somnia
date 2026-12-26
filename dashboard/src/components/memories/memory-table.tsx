@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Pencil, Pin, PinOff } from "lucide-react";
+import { Archive, CheckCheck, Pencil, Pin, PinOff } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
@@ -8,12 +8,15 @@ import { MergeDialog } from "@/components/data-table/merge-dialog";
 import { SortHeader, type SortState } from "@/components/data-table/sort-header";
 import { MemoryStatusBadge } from "@/components/memory-badges";
 import { MemoryEditDialog } from "@/components/memories/memory-edit-dialog";
+import { ProvenanceChips } from "@/components/memories/provenance-chips";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Memory } from "@/lib/api/types";
 import { archiveMemories, mergeMemories } from "@/lib/curation-actions";
 import { setPinned } from "@/lib/memory-control-actions";
+import { canVerify } from "@/lib/memory-provenance";
+import { forgetMemory, verifyMemory } from "@/lib/memory-review-actions";
 import { pinLabel, toggledPinned } from "@/lib/memory-create";
 import { formatDateTime } from "@/lib/format";
 
@@ -47,6 +50,28 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
         await setPinned(memory.id, toggledPinned(memory.pinned));
       } catch {
         setError("Could not change the pin. Refresh and try again.");
+      }
+    });
+  }
+
+  function verify(memory: Memory) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await verifyMemory(memory.id, memory.repo);
+      } catch {
+        setError("Could not mark the memory verified. Refresh and try again.");
+      }
+    });
+  }
+
+  function forget(memory: Memory) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await forgetMemory(memory.id);
+      } catch {
+        setError("Could not archive. Refresh and try again.");
       }
     });
   }
@@ -104,7 +129,7 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
               <SortHeader label="Uses" column="use_count" state={sort} className="text-right" />
               <TableHead>Status</TableHead>
               <SortHeader label="Updated" column="updated_at" state={sort} />
-              <TableHead className="w-16" />
+              <TableHead className="w-28" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -117,6 +142,7 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
                   <Link href={`/memories/${memory.id}`} className="hover:underline">
                     {memory.content}
                   </Link>
+                  <ProvenanceChips memory={memory} />
                   {memory.pinned && (
                     <span className="ml-2 inline-flex items-center gap-1 align-middle text-xs text-muted-foreground">
                       <Pin className="size-3" /> pinned
@@ -149,7 +175,10 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
                     <Button size="icon-sm" variant="ghost" aria-label="Edit memory" disabled={!isActive(memory)} onClick={() => setEditing(memory)}>
                       <Pencil />
                     </Button>
-                    <Button size="icon-sm" variant="ghost" aria-label="Archive memory" disabled={!isActive(memory) || pending} onClick={() => archive([memory.id])}>
+                    <Button size="icon-sm" variant="ghost" aria-label="Mark memory verified" title="Mark verified" disabled={!canVerify(memory) || pending} onClick={() => verify(memory)}>
+                      <CheckCheck />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label="Archive memory" title="Archive (forget)" disabled={!isActive(memory) || pending} onClick={() => forget(memory)}>
                       <Archive />
                     </Button>
                   </div>
