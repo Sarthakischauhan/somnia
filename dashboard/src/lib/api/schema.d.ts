@@ -182,7 +182,12 @@ export interface paths {
         /** Get Memories */
         get: operations["get_memories_v1_memories_get"];
         put?: never;
-        post?: never;
+        /**
+         * Post Memory
+         * @description Write a memory directly: 201 when inserted, 200 when an exact normalized match
+         *     in the same scope and type was refreshed instead.
+         */
+        post: operations["post_memory_v1_memories_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -978,6 +983,41 @@ export interface components {
             updated_at: string;
             /** User Retired */
             user_retired: boolean;
+        };
+        /** MemoryCreate */
+        MemoryCreate: {
+            /** Branch */
+            branch?: string | null;
+            /**
+             * Confidence
+             * @default 0.85
+             */
+            confidence: number;
+            /** Content */
+            content: string;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned: boolean;
+            /** Repo */
+            repo?: string | null;
+            /**
+             * Scope
+             * @default repo
+             * @enum {string}
+             */
+            scope: "global" | "repo" | "branch";
+            /** Supersedes Id */
+            supersedes_id?: string | null;
+            /**
+             * Type
+             * @default fact
+             * @enum {string}
+             */
+            type: "fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure";
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /** MemoryDetail */
         MemoryDetail: {
@@ -1867,6 +1907,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_memory_v1_memories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryRecord"];
                 };
             };
             /** @description Validation Error */

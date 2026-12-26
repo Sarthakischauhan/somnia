@@ -5,11 +5,18 @@ from collections.abc import Callable, Iterator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from somnia.api.schemas import Offset
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
+from somnia.memory.create import (
+    EmptyContentError,
+    InvalidCreateValidityError,
+    MemoryCreate,
+    SupersedeError,
+    create_memory,
+)
 from somnia.memory.curation import (
     InvalidMergeError,
     MemoryMerge,
@@ -52,6 +59,18 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
         if value is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"{what} not found")
         return value
+
+    @router.post("/memories", status_code=status.HTTP_201_CREATED)
+    def post_memory(body: MemoryCreate, db: Db, response: Response) -> MemoryRecord:
+        """Write a memory directly: 201 when inserted, 200 when an exact normalized match
+        in the same scope and type was refreshed instead."""
+        try:
+            result = create_memory(db, body, embedder)
+        except (EmptyContentError, SupersedeError, InvalidCreateValidityError) as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        if result.outcome == "deduplicated":
+            response.status_code = status.HTTP_200_OK
+        return result.memory
 
     @router.patch("/memories/{memory_id}")
     def patch_memory_route(memory_id: UUID, body: MemoryPatch, db: Db) -> MemoryRecord:
