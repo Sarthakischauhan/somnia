@@ -1,16 +1,15 @@
-# Harness plugins
+# Somnia Harness Plugins
 
-The integrations call the same CLI, [`somnia-agent`](../agent/README.md). Install it and
-log in once per device, then follow the harness guide. For MCP clients (Cursor, VS Code,
-Zed), chat apps, the REST API, and what each client cannot do, see the
-[integration guide](../docs/integrations.md).
+Ready-to-wire hook, rule, and MCP configs for supported coding-agent harnesses. All plugins delegate to `somnia-agent` (`clients/agent/`).
 
-| Harness | Silent ingest | Session-start context | Checkpoints | MCP | Guide |
-| --- | --- | --- | --- | --- | --- |
-| Claude Code | PostToolUse, UserPromptSubmit, Stop, SessionEnd hooks | SessionStart `additionalContext` | Completed tools and turns, PreCompact, SessionEnd | `.mcp.json` + `/somnia:continue` | [claude-code](claude-code/README.md) |
-| Codex | PostToolUse, Stop, SessionEnd hooks (+ prompts via UserPromptSubmit) | SessionStart + UserPromptSubmit `additionalContext` (lands as developer context) | Completed tools and turns, PreCompact, SessionEnd | `[mcp_servers.somnia]` | [codex](codex/README.md) |
-| Grok Build | SessionStart, UserPromptSubmit, PostToolUse(+Failure), Stop, SessionEnd hooks | **Not possible via hooks** (stdout ignored); MCP `continue_session` + AGENTS.md instruction | Completed tools and turns, PreCompact, SessionEnd | `grok mcp add` | [grok](grok/README.md) |
-| Symphony | Addon records prompts, completed tools and final replies | `somnia_resume` tool or `/somnia-resume` | Completed tools and runs | Native Symphony addon | [symphony](symphony/README.md) |
+## Feature Map
 
-Retrieved memory is always wrapped as untrusted data and placed in a context suffix
-(hook `additionalContext` or an MCP tool result), never in the system prompt.
+| Plugin | Harness | What It Ships |
+| --- | --- | --- |
+| `claude-code/` | Claude Code | `.claude-plugin/`, `.mcp.json`, `hooks/hooks.json`, `commands/continue.md` |
+| `codex/` | OpenAI Codex | `hooks.json`, `mcp.toml`, `install.sh` |
+| `cursor/` | Cursor | `mcp.json`, `somnia.mdc` memory rules |
+| `grok/` | Grok CLI | `somnia-hooks.json`, `mcp.toml`, `AGENTS.md`, `install.sh` |
+| `symphony/` | Symphony | `plugin.json`, `addons/somnia/` (context injection + memory tools) |
+
+Install via `somnia-agent setup --harness <claude-code|codex|cursor|grok|symphony>` or follow each subdirectory's `README.md`.
