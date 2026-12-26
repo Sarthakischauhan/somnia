@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from psycopg import sql
+from psycopg import errors, sql
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,8 @@ from somnia.sessions.models import SessionRecord
 
 _COLUMNS = (
     "id, type, scope, repo, branch, content, confidence, use_count, last_used_at,"
-    " created_at, updated_at, archived_at, superseded_by, source_session_ids"
+    " created_at, updated_at, archived_at, superseded_by, source_session_ids,"
+    " pinned, valid_from, valid_until"
 )
 
 
@@ -33,6 +34,9 @@ class MemoryRecord(BaseModel):
     archived_at: datetime | None
     superseded_by: UUID | None
     source_session_ids: list[UUID]
+    pinned: bool
+    valid_from: datetime
+    valid_until: datetime | None
 
 
 MemorySort = Literal[
@@ -77,6 +81,8 @@ class MemoryPatch(BaseModel):
     type: MemoryType | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     archived: bool | None = None
+    pinned: bool | None = None
+    valid_until: datetime | None = None
 
 
 _FILTER_SQL = (
@@ -159,30 +165,49 @@ def memory_detail(conn: Conn, memory: MemoryRecord) -> MemoryDetail:
     return MemoryDetail(memory=memory, sources=sources, supersedes=older, superseded_by_chain=newer)
 
 
+class InvalidValidityError(ValueError):
+    """valid_until is not after the memory's valid_from (memories_valid_window)."""
+
+
 def patch_memory(
     conn: Conn, memory_id: UUID, patch: MemoryPatch, vector: str | None
 ) -> MemoryRecord | None:
-    """vector is the embedding of patch.content (None when content is unchanged)."""
-    with conn.cursor(row_factory=class_row(MemoryRecord)) as cur:
-        cur.execute(
-            "update public.memories set"
-            " content = coalesce(%(content)s, content),"
-            " embedding = coalesce(%(vector)s::extensions.vector, embedding),"
-            " type = coalesce(%(type)s, type),"
-            " confidence = coalesce(%(confidence)s, confidence),"
-            " archived_at = case when %(archived)s::boolean is null then archived_at"
-            "   when %(archived)s then coalesce(archived_at, now()) else null end,"
-            " updated_at = now() where id = %(id)s returning " + _COLUMNS,
-            {
-                "content": patch.content,
-                "vector": vector,
-                "type": patch.type,
-                "confidence": patch.confidence,
-                "archived": patch.archived,
-                "id": memory_id,
-            },
-        )
-        return cur.fetchone()
+    """vector is the embedding of patch.content (None when content is unchanged). pinned and
+    valid_until change only when the request names them, so valid_until: null clears the
+    expiry. Raises InvalidValidityError when valid_until is not after valid_from."""
+    fields = patch.model_fields_set
+    try:
+        with conn.transaction(), conn.cursor(row_factory=class_row(MemoryRecord)) as cur:
+            cur.execute(
+                "update public.memories set"
+                " content = coalesce(%(content)s, content),"
+                " embedding = coalesce(%(vector)s::extensions.vector, embedding),"
+                " type = coalesce(%(type)s, type),"
+                " confidence = coalesce(%(confidence)s, confidence),"
+                " archived_at = case when %(archived)s::boolean is null then archived_at"
+                "   when %(archived)s then coalesce(archived_at, now()) else null end,"
+                " pinned = case when %(set_pinned)s then %(pinned)s::boolean else pinned end,"
+                " valid_until = case when %(set_valid_until)s then %(valid_until)s::timestamptz"
+                "   else valid_until end,"
+                " updated_at = now() where id = %(id)s returning " + _COLUMNS,
+                {
+                    "content": patch.content,
+                    "vector": vector,
+                    "type": patch.type,
+                    "confidence": patch.confidence,
+                    "archived": patch.archived,
+                    "set_pinned": "pinned" in fields and patch.pinned is not None,
+                    "pinned": patch.pinned,
+                    "set_valid_until": "valid_until" in fields,
+                    "valid_until": patch.valid_until,
+                    "id": memory_id,
+                },
+            )
+            return cur.fetchone()
+    except errors.CheckViolation as exc:
+        if exc.diag.constraint_name == "memories_valid_window":
+            raise InvalidValidityError("valid_until must be after valid_from") from exc
+        raise
 
 
 class RepoBranch(BaseModel):

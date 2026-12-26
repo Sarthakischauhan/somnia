@@ -5,7 +5,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-MemoryType = Literal["fact", "decision", "convention", "gotcha", "todo"]
+MemoryType = Literal["fact", "decision", "convention", "gotcha", "todo", "procedure"]
 MemoryScope = Literal["global", "repo", "branch"]
 
 

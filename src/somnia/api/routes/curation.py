@@ -29,7 +29,13 @@ from somnia.memory.learnings import (
     merge_learnings,
     patch_learning,
 )
-from somnia.memory.manage import MemoryPatch, MemoryRecord, SortOrder, patch_memory
+from somnia.memory.manage import (
+    InvalidValidityError,
+    MemoryPatch,
+    MemoryRecord,
+    SortOrder,
+    patch_memory,
+)
 from somnia.memory.models import Embedder, ProfileSection
 
 
@@ -49,7 +55,11 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
 
     @router.patch("/memories/{memory_id}")
     def patch_memory_route(memory_id: UUID, body: MemoryPatch, db: Db) -> MemoryRecord:
-        return found(patch_memory(db, memory_id, body, embedded(body.content)), "memory")
+        try:
+            patched = patch_memory(db, memory_id, body, embedded(body.content))
+        except InvalidValidityError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        return found(patched, "memory")
 
     @router.delete("/memories/{memory_id}")
     def delete_memory(memory_id: UUID, db: Db) -> MemoryRecord:
