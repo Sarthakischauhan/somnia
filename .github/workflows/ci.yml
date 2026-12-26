@@ -81,7 +81,7 @@ jobs:
       - name: Dashboard types match the FastAPI schema
         run: |
           npm run gen:api
-          git diff --exit-code src/lib/api/schema.d.ts
+          git diff --exit-code ../../packages/api/src/schema.d.ts
       - name: Lint
         run: npm run lint
       - name: Typecheck
