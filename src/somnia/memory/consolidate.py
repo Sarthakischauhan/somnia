@@ -9,9 +9,10 @@ from pydantic import BaseModel, JsonValue
 from somnia.config import DreamPolicy
 from somnia.db.client import Conn
 from somnia.db.vectors import to_vector_literal
-from somnia.ingestion.event_models import EVENT_ADAPTER, GitRefEvent
+from somnia.ingestion.event_models import EVENT_ADAPTER, FilesTouchedEvent, GitRefEvent
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
+from somnia.memory.dream_provenance import absorb_provenance, set_provenance
 from somnia.memory.memory_store import (
     identical_active,
     insert_memory,
@@ -22,6 +23,7 @@ from somnia.memory.memory_store import (
     target_for,
 )
 from somnia.memory.models import Embedder, Llm, MemoryCandidate
+from somnia.memory.provenance import union_file_paths
 from somnia.memory.run_log import DreamCounts
 from somnia.sessions.continuity import CheckpointDraft, create_checkpoint
 
@@ -32,6 +34,13 @@ class SessionToDream(BaseModel):
     repo: str
     branch: str
     git_ref: str | None
+
+
+class Provenance(BaseModel):
+    """Files and commit a session's dreamt memories are anchored to."""
+
+    file_paths: list[str]
+    git_commit: str | None
 
 
 class _RawEvent(BaseModel):
@@ -96,8 +105,12 @@ def consolidate_session(
         ),
     )
     counts.checkpoints_created += 1
+    touched = [path for e in events if isinstance(e, FilesTouchedEvent) for path in e.payload.paths]
+    provenance = Provenance(
+        file_paths=union_file_paths(touched, digest.files_touched), git_commit=session.git_ref
+    )
     for candidate in digest.memories:
-        _apply_candidate(conn, session, candidate, llm, embedder, policy, counts, now)
+        _apply_candidate(conn, session, candidate, llm, embedder, policy, counts, now, provenance)
     conn.execute(
         "update public.events set dreamed = true where id = any(%s)", ([event.id for event in raw],)
     )
@@ -119,6 +132,7 @@ def _apply_candidate(
     policy: DreamPolicy,
     counts: DreamCounts,
     now: datetime,
+    provenance: Provenance,
 ) -> None:
     content = redact_secrets(candidate.content).text
     target = target_for(candidate, session.user_id, session.repo, session.branch)
@@ -134,12 +148,14 @@ def _apply_candidate(
             session.id,
             now,
         )
+        absorb_provenance(conn, duplicate, provenance.file_paths, provenance.git_commit)
         counts.memories_merged += 1
         return
     vector = to_vector_literal(embedder.embed([content])[0])
     nearest = nearest_active(conn, target, candidate.scope, vector)
     if nearest is None or nearest.similarity < policy.similarity_threshold:
-        insert_memory(conn, target, candidate, content, vector, [session.id], now)
+        new_id = insert_memory(conn, target, candidate, content, vector, [session.id], now)
+        set_provenance(conn, new_id, provenance.file_paths, provenance.git_commit)
         counts.memories_added += 1
         return
     decision = llm.reconcile(nearest.content, content, candidate.scope)
@@ -158,10 +174,12 @@ def _apply_candidate(
             session.id,
             now,
         )
+        absorb_provenance(conn, nearest.id, provenance.file_paths, provenance.git_commit)
         counts.memories_merged += 1
         return
     if decision.action == "add":
-        insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
+        added = insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
+        set_provenance(conn, added, provenance.file_paths, provenance.git_commit)
         counts.memories_added += 1
         return
     if decision.action == "supersede":
@@ -184,6 +202,7 @@ def _apply_candidate(
         new_id = insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
         outcome = "flagged"
         counts.conflicts_flagged += 1
+    set_provenance(conn, new_id, provenance.file_paths, provenance.git_commit)
     record_conflict(
         conn,
         user_id=session.user_id,
