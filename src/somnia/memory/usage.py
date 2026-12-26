@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from core_ai.models.pricing import MILLION, model_price
@@ -12,6 +12,7 @@ from psycopg.rows import class_row
 from pydantic import BaseModel
 
 from somnia.db.client import Conn
+from somnia.memory.models import Embedder
 
 # gemini-embedding-001 has no entry in the shared catalog. Google's published
 # Gemini Developer API text rate is USD per million input tokens.
@@ -70,21 +71,35 @@ def usage_from_event(provider: str, model: str, event: StreamEvent) -> UsageReco
     )
 
 
-def flush_usage(conn: Conn, user_id: UUID, embedder: object, llm: object) -> None:
+@runtime_checkable
+class EmbeddingUsageSource(Protocol):
+    """An embedder that meters its own requests, such as OpenAiEmbedder."""
+
+    usage: UsageRecord
+
+
+@runtime_checkable
+class LlmCallSource(Protocol):
+    """A model client that collects one UsageRecord per request, such as SymphonyLlm."""
+
+    calls: list[UsageRecord]
+
+
+def flush_usage(conn: Conn, user_id: UUID, embedder: Embedder, llm: object) -> None:
+    """Record and reset the usage the embedder and the model client have metered so far.
+    Providers that do not meter (the deterministic test fakes) contribute nothing."""
     records: list[UsageRecord] = []
-    embedding_usage = getattr(embedder, "usage", None)
-    if isinstance(embedding_usage, UsageRecord) and embedding_usage.requests:
+    if isinstance(embedder, EmbeddingUsageSource) and embedder.usage.requests:
+        embedding_usage = embedder.usage
         records.append(embedding_usage)
-        if hasattr(embedder, "usage"):
-            embedder.usage = UsageRecord(
-                provider=embedding_usage.provider,
-                model=embedding_usage.model,
-                operation="embedding",
-            )
-    calls = getattr(llm, "calls", None)
-    if isinstance(calls, list):
-        records.extend(call for call in calls if isinstance(call, UsageRecord))
-        calls.clear()
+        embedder.usage = UsageRecord(
+            provider=embedding_usage.provider,
+            model=embedding_usage.model,
+            operation="embedding",
+        )
+    if isinstance(llm, LlmCallSource):
+        records.extend(llm.calls)
+        llm.calls.clear()
     for usage in records:
         record_usage(conn, user_id, usage)
 
