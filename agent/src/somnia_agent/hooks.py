@@ -28,6 +28,7 @@ from somnia_agent.spool import (
     write_atomic,
 )
 from somnia_agent.uploader import CHECKPOINT_MARKER, CLOSE_MARKER, spawn_flush
+from somnia_agent.verify import spawn_background_verify
 
 MAX_STDIN_BYTES = 4 * 1024 * 1024
 GROK_HOST_ENV = "GROK_HOOK_EVENT"
@@ -196,6 +197,8 @@ def run_context(harness: Harness, timeout_seconds: float, token_budget: int, k: 
         with hard_deadline(timeout_seconds):
             hook = parse_hook(harness, read_stdin())
             event = hook.event
+            if event == "SessionStart":
+                spawn_background_verify(Path(hook.cwd) if hook.cwd else Path.cwd())
             text = context_for(hook, token_budget, k, http_timeout=timeout_seconds * 0.75)
     except Exception:
         text = None
