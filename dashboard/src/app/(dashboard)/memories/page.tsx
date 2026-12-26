@@ -1,6 +1,7 @@
 import { Pager } from "@/components/data-table/pager";
 import { type SortState } from "@/components/data-table/sort-header";
 import { MemoryTable } from "@/components/memories/memory-table";
+import { QuickAddDialog } from "@/components/memories/quick-add-dialog";
 import { ANY_FILTER, MemoryFilters, type MemoryFilterValues } from "@/components/memory-filters";
 import {
   MEMORY_SCOPES,
@@ -87,9 +88,12 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
   }
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Memories</h1>
-        <p className="text-sm text-muted-foreground">{page.total} matching memories</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Memories</h1>
+          <p className="text-sm text-muted-foreground">{page.total} matching memories</p>
+        </div>
+        <QuickAddDialog repos={[...new Set(overview.repos.map((repo) => repo.repo))]} />
       </div>
       <MemoryFilters values={values} repos={overview.repos} size={first(params.size)} />
       <MemoryTable key={shown.page + ":" + shown.size} items={page.items} sort={state} />
