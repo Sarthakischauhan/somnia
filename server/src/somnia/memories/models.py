@@ -14,6 +14,9 @@ class MemoryCandidate(BaseModel):
     scope: MemoryScope
     content: str = Field(min_length=1)
     confidence: float = Field(ge=0, le=1)
+    cues: list[str] = Field(default_factory=list)
+    avoid_when: list[str] = Field(default_factory=list)
+    on_failure_only: bool = False
 
 
 class SessionDigest(BaseModel):

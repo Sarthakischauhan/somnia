@@ -1,9 +1,10 @@
 """Direct memory writes (POST /v1/memories), RLS-scoped to the caller.
 
-Content is redacted before it is embedded or stored. An exact normalized match in the same
-(user, scope, repo, branch, type) refreshes that memory instead of inserting a duplicate.
-supersedes_id marks an existing owned memory superseded by the written one, through the
-owner-checked somnia_supersede_memory, which also logs the resolved conflict.
+Content, cues, and avoid_when phrases are redacted before embedding or storage. An exact
+normalized match in the same (user, scope, repo, branch, type) refreshes that memory instead
+of inserting a duplicate. supersedes_id marks an existing owned memory superseded by the
+written one, through the owner-checked somnia_supersede_memory, which also logs the resolved
+conflict.
 """
 
 from datetime import datetime
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from somnia.database import Conn
 from somnia.ingestion.redaction import redact_secrets
+from somnia.memories.cues import embedding_text, normalize_phrases, union_phrases
 from somnia.memories.manage import MemoryRecord, get_memory
 from somnia.memories.models import Embedder, MemoryScope, MemoryType
 from somnia.memories.provenance import normalize_file_paths, union_file_paths
@@ -33,6 +35,9 @@ class MemoryCreate(BaseModel):
     supersedes_id: UUID | None = None
     file_paths: list[str] = Field(default_factory=list)
     git_commit: str | None = None
+    cues: list[str] = Field(default_factory=list)
+    avoid_when: list[str] = Field(default_factory=list)
+    on_failure_only: bool = False
 
     @model_validator(mode="after")
     def scope_matches_location(self) -> "MemoryCreate":
@@ -98,6 +103,10 @@ def _supersede(conn: Conn, old_id: UUID, new_id: UUID) -> None:
         raise SupersedeError("supersedes_id is not an active memory of the caller")
 
 
+def _clean_phrases(phrases: list[str]) -> list[str]:
+    return normalize_phrases([redact_secrets(p).text for p in phrases])
+
+
 def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> CreatedMemory:
     """Runs inside the caller's RLS transaction. Raises EmptyContentError,
     SupersedeError or InvalidCreateValidityError; the route maps them to 422, and the
@@ -105,22 +114,37 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
     content = redact_secrets(body.content).text.strip()
     if not content:
         raise EmptyContentError("content is empty after secret redaction")
+    cues = _clean_phrases(body.cues)
+    avoid_when = _clean_phrases(body.avoid_when)
     try:
         with conn.transaction():
             paths = normalize_file_paths(body.file_paths)
             duplicate = _duplicate(conn, body, content)
             if duplicate is not None:
                 stored = conn.execute(
-                    "select file_paths from public.memories where id = %s for update", (duplicate,)
+                    "select file_paths, cues, avoid_when from public.memories"
+                    " where id = %s for update",
+                    (duplicate,),
                 ).fetchone()
-                merged = union_file_paths(
-                    [str(p) for p in stored[0]] if stored is not None else [], paths
+                old_paths = [str(p) for p in stored[0]] if stored is not None else []
+                old_cues = [str(p) for p in stored[1]] if stored is not None else []
+                old_avoid = [str(p) for p in stored[2]] if stored is not None else []
+                merged_paths = union_file_paths(old_paths, paths)
+                merged_cues = union_phrases(old_cues, cues)
+                merged_avoid = union_phrases(old_avoid, avoid_when)
+                reembed = (
+                    to_vector_literal(embedder.embed([embedding_text(content, merged_cues)])[0])
+                    if merged_cues != old_cues
+                    else None
                 )
                 conn.execute(
                     "update public.memories set updated_at = now(),"
                     " pinned = pinned or %s, confidence = greatest(confidence, %s),"
                     " valid_until = coalesce(%s, valid_until), file_paths = %s,"
                     " git_commit = coalesce(%s, git_commit),"
+                    " cues = %s, avoid_when = %s,"
+                    " on_failure_only = on_failure_only or %s,"
+                    " embedding = coalesce(%s::extensions.vector, embedding),"
                     " stale_at = case when %s then null else stale_at end,"
                     " stale_reason = case when %s then null else stale_reason end"
                     " where id = %s",
@@ -128,8 +152,12 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
                         body.pinned,
                         body.confidence,
                         body.valid_until,
-                        merged,
+                        merged_paths,
                         body.git_commit,
+                        merged_cues,
+                        merged_avoid,
+                        body.on_failure_only,
+                        reembed,
                         bool(paths) or body.git_commit is not None,
                         bool(paths) or body.git_commit is not None,
                         duplicate,
@@ -141,12 +169,13 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
                 if memory is None:
                     raise RuntimeError("deduplicated memory disappeared")
                 return CreatedMemory(memory=memory, outcome="deduplicated")
-            vector = embedder.embed([content])[0]
+            vector = embedder.embed([embedding_text(content, cues)])[0]
             row = conn.execute(
                 "insert into public.memories (user_id, type, scope, repo, branch, content,"
-                " embedding, confidence, pinned, valid_until, file_paths, git_commit)"
-                " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s, %s)"
-                " returning id",
+                " embedding, confidence, pinned, valid_until, file_paths, git_commit,"
+                " cues, avoid_when, on_failure_only)"
+                " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s, %s,"
+                " %s, %s, %s) returning id",
                 (
                     _caller(conn),
                     body.type,
@@ -160,6 +189,9 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
                     body.valid_until,
                     paths,
                     body.git_commit,
+                    cues,
+                    avoid_when,
+                    body.on_failure_only,
                 ),
             ).fetchone()
             if row is None:

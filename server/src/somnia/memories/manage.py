@@ -9,6 +9,8 @@ from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
 from somnia.database import MAX_OFFSET, Conn
+from somnia.ingestion.redaction import redact_secrets
+from somnia.memories.cues import normalize_phrases
 from somnia.memories.models import MemoryScope, MemoryType
 from somnia.memories.provenance import normalize_file_paths
 from somnia.sessions.models import SessionRecord
@@ -17,7 +19,8 @@ _COLUMNS = (
     "id, type, scope, repo, branch, content, confidence, use_count, last_used_at,"
     " created_at, updated_at, archived_at, superseded_by, source_session_ids,"
     " pinned, valid_from, valid_until,"
-    " file_paths, git_commit, verified_at, stale_at, stale_reason"
+    " file_paths, git_commit, verified_at, stale_at, stale_reason,"
+    " cues, avoid_when, on_failure_only"
 )
 
 
@@ -44,6 +47,9 @@ class MemoryRecord(BaseModel):
     verified_at: datetime | None
     stale_at: datetime | None
     stale_reason: str | None
+    cues: list[str]
+    avoid_when: list[str]
+    on_failure_only: bool
 
 
 MemorySort = Literal[
@@ -92,6 +98,9 @@ class MemoryPatch(BaseModel):
     valid_until: datetime | None = None
     file_paths: list[str] | None = None
     git_commit: str | None = None
+    cues: list[str] | None = None
+    avoid_when: list[str] | None = None
+    on_failure_only: bool | None = None
 
 
 _FILTER_SQL = (
@@ -205,6 +214,11 @@ def patch_memory(
                 "   else stale_at end,"
                 " stale_reason = case when %(set_paths)s or %(set_commit)s then null"
                 "   else stale_reason end,"
+                " cues = case when %(set_cues)s then %(cues)s::text[] else cues end,"
+                " avoid_when = case when %(set_avoid)s then %(avoid_when)s::text[]"
+                "   else avoid_when end,"
+                " on_failure_only = case when %(set_failure_only)s"
+                "   then %(on_failure_only)s::boolean else on_failure_only end,"
                 " updated_at = now() where id = %(id)s returning " + _COLUMNS,
                 {
                     "content": patch.content,
@@ -220,6 +234,16 @@ def patch_memory(
                     "file_paths": normalize_file_paths(patch.file_paths or []),
                     "set_commit": "git_commit" in fields and patch.git_commit is not None,
                     "git_commit": patch.git_commit,
+                    "set_cues": "cues" in fields and patch.cues is not None,
+                    "cues": normalize_phrases([redact_secrets(p).text for p in (patch.cues or [])]),
+                    "set_avoid": "avoid_when" in fields and patch.avoid_when is not None,
+                    "avoid_when": normalize_phrases(
+                        [redact_secrets(p).text for p in (patch.avoid_when or [])]
+                    ),
+                    "set_failure_only": (
+                        "on_failure_only" in fields and patch.on_failure_only is not None
+                    ),
+                    "on_failure_only": patch.on_failure_only,
                     "id": memory_id,
                 },
             )
