@@ -24,6 +24,8 @@ export interface MemoryFilterValues {
   scope?: string;
   include_superseded?: boolean;
   include_archived?: boolean;
+  pinned?: boolean;
+  stale?: boolean;
 }
 
 export const ANY_FILTER = "__any__";
@@ -105,6 +107,14 @@ export function MemoryFilters({ values, repos, size }: { values: MemoryFilterVal
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={values.include_archived ?? false} onChange={(event) => apply({ ...values, include_archived: event.target.checked })} />
         Archived
+      </label>
+      <label className="flex h-8 items-center gap-2 text-sm">
+        <input type="checkbox" checked={values.pinned ?? false} onChange={(event) => apply({ ...values, pinned: event.target.checked })} />
+        Pinned
+      </label>
+      <label className="flex h-8 items-center gap-2 text-sm">
+        <input type="checkbox" checked={values.stale ?? false} onChange={(event) => apply({ ...values, stale: event.target.checked })} />
+        Stale
       </label>
     </div>
   );
