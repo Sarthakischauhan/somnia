@@ -194,6 +194,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/memories/anchored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anchored Memories
+         * @description Active, unexpired memories anchored to files, for the client's git staleness check.
+         */
+        get: operations["get_anchored_memories_v1_memories_anchored_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/memories/merge": {
         parameters: {
             query?: never;
@@ -222,6 +242,26 @@ export interface paths {
         get: operations["get_memory_overview_v1_memories_overview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/memories/staleness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Staleness
+         * @description Record the client's verdicts: verified clears a stale mark, stale sets it.
+         */
+        post: operations["post_staleness_v1_memories_staleness_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -553,6 +593,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnchoredMemory */
+        AnchoredMemory: {
+            /** File Paths */
+            file_paths: string[];
+            /** Git Commit */
+            git_commit: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Stale At */
+            stale_at: string | null;
+            /** Stale Reason */
+            stale_reason: string | null;
+            /** Verified At */
+            verified_at: string | null;
+        };
         /** CheckpointDraft */
         CheckpointDraft: {
             /** Files Touched */
@@ -1342,6 +1400,35 @@ export interface components {
             /** Similarity */
             similarity: number;
         };
+        /** StalenessCheck */
+        StalenessCheck: {
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "stale";
+        };
+        /** StalenessReport */
+        StalenessReport: {
+            /** Checks */
+            checks: components["schemas"]["StalenessCheck"][];
+            /** Repo */
+            repo: string;
+        };
+        /** StalenessResult */
+        StalenessResult: {
+            /** Not Found */
+            not_found: string[];
+            /** Updated */
+            updated: components["schemas"]["AnchoredMemory"][];
+        };
         /** TaskCompletion */
         TaskCompletion: {
             /** Result */
@@ -2000,6 +2087,40 @@ export interface operations {
             };
         };
     };
+    get_anchored_memories_v1_memories_anchored_get: {
+        parameters: {
+            query: {
+                repo: string;
+                branch: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnchoredMemory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_merge_memories_v1_memories_merge_post: {
         parameters: {
             query?: never;
@@ -2065,6 +2186,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_staleness_v1_memories_staleness_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StalenessReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StalenessResult"];
                 };
             };
             /** @description Validation Error */
