@@ -27,7 +27,7 @@ somnia = "somnia.cli:main"
 dev = ["pytest>=8.3", "mypy>=1.11", "ruff>=0.6", "somnia-agent"]
 
 [tool.uv.sources]
-somnia-agent = { path = "../agent", editable = true }
+somnia-agent = { path = "../clients/agent", editable = true }
 
 [build-system]
 requires = ["hatchling"]

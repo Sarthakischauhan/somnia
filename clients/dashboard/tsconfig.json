@@ -25,6 +25,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "openapi-fetch": [
+        "./node_modules/openapi-fetch"
       ]
     }
   },

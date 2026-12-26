@@ -9,7 +9,7 @@ from core_harness.extensions import dispose_addons, load_addons
 
 from tests.fake_api import FakeApi
 
-ADDONS = Path(__file__).resolve().parents[2] / "plugins" / "symphony" / "addons"
+ADDONS = Path(__file__).resolve().parents[3] / "plugins" / "symphony" / "addons"
 
 
 def test_symphony_addon_remember_and_search(

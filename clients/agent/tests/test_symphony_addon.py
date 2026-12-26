@@ -11,7 +11,7 @@ from somnia_agent.spool import read_events, session_dir
 from somnia_agent.uploader import CHECKPOINT_MARKER
 from tests.conftest import run_cli
 
-ADDONS = Path(__file__).resolve().parents[2] / "plugins" / "symphony" / "addons"
+ADDONS = Path(__file__).resolve().parents[3] / "plugins" / "symphony" / "addons"
 
 
 def test_symphony_addon_dispatches_ordered_ingest_off_the_run_loop(
