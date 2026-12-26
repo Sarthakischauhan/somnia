@@ -312,3 +312,158 @@ def test_dream_consolidation_stores_and_merges_cues_avoid_when_and_on_failure_on
     assert row[0] == ["PoolTimeout in pytest"]
     assert row[1] == ["unit tests without postgres"]
     assert row[2] is True
+
+
+def _embedding(conn: Conn, memory_id: object) -> str:
+    row = conn.execute(
+        "select embedding::text from public.memories where id = %s", (memory_id,)
+    ).fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def test_patch_embeds_redacted_cues_not_the_secret(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    from somnia.memories.cues import embedding_text
+    from somnia.vectors import to_vector_literal
+
+    created = _post_memory(
+        client,
+        device,
+        content="Rotate the staging deploy key.",
+        cues=["deploy key rotation"],
+    )
+    secret_cue = f"deploy key {SECRET}"
+    patched = client.patch(
+        f"/v1/memories/{created['id']}",
+        headers=device.headers,
+        json={"cues": [secret_cue]},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["cues"] == ["deploy key [REDACTED:api_key]"]
+    stored = _embedding(service_conn, created["id"])
+    expected = to_vector_literal(
+        FakeEmbedder().embed(
+            [embedding_text("Rotate the staging deploy key.", ["deploy key [REDACTED:api_key]"])]
+        )[0]
+    )
+    leaked = to_vector_literal(
+        FakeEmbedder().embed([embedding_text("Rotate the staging deploy key.", [secret_cue])])[0]
+    )
+    assert stored == expected
+    assert stored != leaked
+
+    content_patch = client.patch(
+        f"/v1/memories/{created['id']}",
+        headers=device.headers,
+        json={"content": f"Rotate the staging deploy key {SECRET}."},
+    )
+    assert content_patch.status_code == 200, content_patch.text
+    assert SECRET not in str(content_patch.json()["content"])
+
+
+def test_dream_duplicate_reembeds_newly_merged_cues(
+    client: TestClient, device: Device, service_conn: Conn
+) -> None:
+    from somnia.memories.cues import embedding_text
+    from somnia.vectors import to_vector_literal
+
+    content = "Reset psycopg pool between integration tests."
+    created = _post_memory(client, device, type="procedure", content=content)
+    before = _embedding(service_conn, created["id"])
+
+    session = client.post(
+        "/v1/sessions",
+        headers=device.headers,
+        json={"repo": "acme/api", "branch": "main"},
+    ).json()
+    client.post(
+        f"/v1/sessions/{session['id']}/events",
+        headers=device.headers,
+        json={
+            "events": [
+                {
+                    "seq": 1,
+                    "kind": "message",
+                    "payload": {"role": "user", "content": "same pool reset"},
+                }
+            ]
+        },
+    )
+
+    class _CueLlm(FakeLlm):
+        def summarize_session(self, transcript: str) -> SessionDigest:
+            return SessionDigest(
+                goal="pool",
+                state="done",
+                memories=[
+                    MemoryCandidate(
+                        type="procedure",
+                        scope="repo",
+                        content=content,
+                        confidence=0.9,
+                        cues=["PoolTimeout in pytest"],
+                    )
+                ],
+            )
+
+    run_dream(service_conn, _CueLlm(), FakeEmbedder(), DreamPolicy(), FIXED_NOW)
+    row = service_conn.execute(
+        "select id, cues, embedding::text from public.memories where id = %s",
+        (created["id"],),
+    ).fetchone()
+    assert row is not None
+    assert row[1] == ["PoolTimeout in pytest"]
+    expected = to_vector_literal(
+        FakeEmbedder().embed([embedding_text(content, ["PoolTimeout in pytest"])])[0]
+    )
+    assert str(row[2]) == expected
+    assert str(row[2]) != before
+
+
+def test_session_start_does_not_apply_avoid_when_from_checkpoint(
+    client: TestClient, device: Device
+) -> None:
+    memory = _post_memory(
+        client,
+        device,
+        type="procedure",
+        content="Restart the connection pool while running local unit tests.",
+        avoid_when=["running local unit tests"],
+    )
+    session = client.post(
+        "/v1/sessions",
+        headers=device.headers,
+        json={"repo": "acme/api", "branch": "main"},
+    ).json()
+    checkpoint = client.post(
+        f"/v1/sessions/{session['id']}/checkpoints",
+        headers=device.headers,
+        json={
+            "goal": "debug failures while running local unit tests",
+            "state": "running local unit tests",
+            "next_steps": [],
+        },
+    )
+    assert checkpoint.status_code in (200, 201), checkpoint.text
+
+    start = client.get(
+        "/v1/context",
+        headers=device.headers,
+        params={"repo": "acme/api", "branch": "main"},
+    )
+    assert start.status_code == 200, start.text
+    assert memory["id"] in [m["id"] for m in start.json()["memories"]]
+
+    queried = client.get(
+        "/v1/context",
+        headers=device.headers,
+        params={
+            "repo": "acme/api",
+            "branch": "main",
+            "query": "connection pool failure while running local unit tests",
+        },
+    )
+    assert queried.status_code == 200
+    assert memory["id"] not in [m["id"] for m in queried.json()["memories"]]

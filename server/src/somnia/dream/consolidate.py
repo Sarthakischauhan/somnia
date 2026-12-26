@@ -13,7 +13,7 @@ from somnia.dream.provenance import absorb_provenance, set_provenance
 from somnia.ingestion.event_models import EVENT_ADAPTER, FilesTouchedEvent, GitRefEvent
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
-from somnia.memories.cues import embedding_text, normalize_phrases
+from somnia.memories.cues import embedding_text, normalize_phrases, union_phrases
 from somnia.memories.models import Embedder, Llm, MemoryCandidate
 from somnia.memories.provenance import union_file_paths
 from somnia.memories.run_log import DreamCounts
@@ -143,11 +143,21 @@ def _apply_candidate(
     target = target_for(cleaned, session.user_id, session.repo, session.branch)
     duplicate = identical_active(conn, target, cleaned, content)
     if duplicate is not None:
+        stored = conn.execute(
+            "select cues from public.memories where id = %s", (duplicate,)
+        ).fetchone()
+        old_cues = [str(item) for item in stored[0]] if stored is not None else []
+        merged_cues = union_phrases(old_cues, cues)
+        merged_vector = (
+            to_vector_literal(embedder.embed([embedding_text(content, merged_cues)])[0])
+            if merged_cues != old_cues
+            else None
+        )
         merge_into(
             conn,
             duplicate,
             content,
-            None,
+            merged_vector,
             cleaned.confidence,
             policy.merge_confidence_boost,
             session.id,
@@ -182,6 +192,15 @@ def _apply_candidate(
         else to_vector_literal(embedder.embed([embedding_text(decided, cues)])[0])
     )
     if decision.action == "merge":
+        stored = conn.execute(
+            "select cues from public.memories where id = %s", (nearest.id,)
+        ).fetchone()
+        old_cues = [str(item) for item in stored[0]] if stored is not None else []
+        merged_cues = union_phrases(old_cues, cues)
+        if merged_cues != old_cues or decided != content:
+            decided_vector = to_vector_literal(
+                embedder.embed([embedding_text(decided, merged_cues)])[0]
+            )
         merge_into(
             conn,
             nearest.id,

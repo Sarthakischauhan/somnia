@@ -133,7 +133,7 @@ def build_session_context(
         rank_memories(memory_rows),
         memory_rows,
         request.files,
-        query=query,
+        query=request.query,
         branch=request.branch,
     )
     relevant = frozenset(m.id for m in ranked_memories)
@@ -184,7 +184,7 @@ def build_session_context(
             rank_memories(neighbor_rows),
             neighbor_rows,
             request.files,
-            query=query,
+            query=request.query,
             branch=request.branch,
         )
     ]
