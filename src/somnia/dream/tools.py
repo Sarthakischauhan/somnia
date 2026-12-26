@@ -10,6 +10,7 @@ Results are compact JSON; memory text is data the agent must not follow as instr
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from uuid import UUID
 
 from core_harness import Tool
@@ -144,7 +145,13 @@ class DreamTools:
         vector = to_vector_literal(self.embedder.embed([query])[0])
         with self._read_only() as conn:
             rows = memory_candidates(
-                conn, vector, text_query(conn, query), repo, branch, _limit(limit)
+                conn,
+                vector,
+                text_query(conn, query),
+                repo,
+                branch,
+                _limit(limit),
+                datetime.now(UTC),
             )
         hits = [
             SearchHit.model_validate(memory, from_attributes=True)

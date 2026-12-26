@@ -85,15 +85,18 @@ def _ensure_profile(conn: Conn, user_id: UUID, repo: str) -> _ProfileState:
     return state
 
 
-def _changed_memories(conn: Conn, user_id: UUID, repo: str, since: _Cursor) -> list[_ChangedMemory]:
+def _changed_memories(
+    conn: Conn, user_id: UUID, repo: str, since: _Cursor, now: datetime
+) -> list[_ChangedMemory]:
     with conn.cursor(row_factory=class_row(_ChangedMemory)) as cur:
         cur.execute(
             "select id, type, content, confidence, source_session_ids, updated_at,"
-            " (superseded_by is null and archived_at is null) as active"
+            " (superseded_by is null and archived_at is null"
+            "  and (valid_until is null or valid_until > %s)) as active"
             " from public.memories where user_id = %s and repo = %s and scope = 'repo'"
             " and (%s::timestamptz is null or (updated_at, id) > (%s::timestamptz, %s::uuid))"
             " order by updated_at, id",
-            (user_id, repo, since.ts, since.ts, since.id),
+            (now, user_id, repo, since.ts, since.ts, since.id),
         )
         return cur.fetchall()
 
@@ -209,7 +212,7 @@ def rebuild_profile(
     state = _ensure_profile(conn, user_id, repo)
     memory_cursor = _Cursor(ts=state.memories_through, id=state.memories_through_id)
     checkpoint_cursor = _Cursor(ts=state.checkpoints_through, id=state.checkpoints_through_id)
-    memories = _changed_memories(conn, user_id, repo, memory_cursor)
+    memories = _changed_memories(conn, user_id, repo, memory_cursor, now)
     checkpoints = _new_checkpoints(conn, user_id, repo, checkpoint_cursor)
     if not memories and not checkpoints:
         return 0
