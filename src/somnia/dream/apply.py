@@ -38,6 +38,12 @@ from somnia.dream.review import MemorySlot, PendingSession, Review, same_home
 from somnia.ingestion.redaction import redact_secrets
 from somnia.memory.conflicts import resolve_conflict
 from somnia.memory.curation import InvalidMergeError, merge_memory_rows
+from somnia.memory.dream_provenance import (
+    absorb_provenance,
+    merge_provenance,
+    session_files,
+    set_provenance,
+)
 from somnia.memory.memory_store import (
     identical_active,
     insert_memory,
@@ -146,6 +152,7 @@ def _apply_action(
                     kept = merge_memory_rows(conn, keep, merged, action.content, vector)
                 if kept is None:
                     raise StaleActionError("a merged memory is no longer active")
+                merge_provenance(conn, keep, merged)
                 counts.memories_merged += len(merged)
             case SupersedeAction():
                 old, new = _resolve(action.old_id, ids), _resolve(action.new_id, ids)
@@ -209,9 +216,9 @@ def _lift_to_repo(conn: Conn, user_id: UUID, branch_id: UUID, now: datetime, why
     candidate = MemoryCandidate(type=row[0], scope="repo", content=row[2], confidence=row[3])
     target = target_for(candidate, user_id, row[1], "")
     # The same learning promoted from two branches lifts to one repo memory, not two.
-    lifted = identical_active(conn, target, candidate, row[2]) or insert_memory(
-        conn, target, candidate, row[2], row[4], list(row[5]), now
-    )
+    existing = identical_active(conn, target, candidate, row[2])
+    lifted = existing or insert_memory(conn, target, candidate, row[2], row[4], list(row[5]), now)
+    merge_provenance(conn, lifted, [branch_id])
     _replace_through_conflict(
         conn, user_id, branch_id, lifted, row[1], why or "promoted to a project learning", now
     )
@@ -284,15 +291,18 @@ def _write_sessions(
             )
             target = target_for(candidate, user_id, session.repo, session.branch)
             duplicate = identical_active(conn, target, candidate, content)
+            files = session_files(conn, session.id, session.through_event_id)
             if duplicate is not None:
                 merge_into(
                     conn, duplicate, content, None, memory.confidence, merge_boost, session.id, now
                 )
+                absorb_provenance(conn, duplicate, files, session.git_ref)
                 ids[memory.ref] = duplicate
                 continue
             ids[memory.ref] = insert_memory(
                 conn, target, candidate, content, to_vector_literal(vector), [session.id], now
             )
+            set_provenance(conn, ids[memory.ref], files, session.git_ref)
             counts.memories_added += 1
         for index, checkpoint in enumerate(review.checkpoints):
             session = by_session[checkpoint.session_id]
