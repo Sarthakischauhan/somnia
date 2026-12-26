@@ -80,3 +80,138 @@ def test_pipeline_dream_eval_never_merges_across_repo_or_user(service_conn: Conn
     result = _dream_score(service_conn, None)
     assert result.wrong_repo_merges == 0
     assert result.wrong_user_merges == 0
+
+
+def test_cues_branch_and_fallback_offline_eval_deltas(
+    database: TestDatabase, service_conn: Conn
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from somnia.config import ApiSettings
+    from somnia.main import create_app
+    from tests.conftest import make_device
+
+    app = create_app(
+        ApiSettings(api_database_url=SecretStr(database.api_url)),
+        embedder=FakeEmbedder(),
+        clock=lambda: FIXED_NOW,
+    )
+    with TestClient(app) as client:
+        device = make_device(service_conn)
+
+        without_cues = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "repo",
+                "type": "procedure",
+                "content": "Set WORKER_CONCURRENCY=2 in render.yaml.",
+            },
+        ).json()
+        with_cues = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "repo",
+                "type": "procedure",
+                "content": "Set WORKER_CONCURRENCY=4 in render.yaml.",
+                "cues": ["OOMKilled background dream worker pod"],
+            },
+        ).json()
+        avoided = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "repo",
+                "type": "procedure",
+                "content": "Disable swap to stop OOMKilled background dream worker pod crashes.",
+                "avoid_when": ["running on macOS laptop"],
+            },
+        ).json()
+        active_branch = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "branch",
+                "branch": "feat/eval-branch",
+                "type": "decision",
+                "content": "Use streaming SSE for chat responses.",
+            },
+        ).json()
+        other_branch = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "branch",
+                "branch": "feat/other-branch",
+                "type": "decision",
+                "content": "Use polling for chat responses.",
+            },
+        ).json()
+        repair = client.post(
+            "/v1/memories",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "scope": "repo",
+                "type": "procedure",
+                "content": "Run alembic upgrade head to fix UndefinedTable on test_users.",
+                "cues": ["UndefinedTable relation test_users does not exist"],
+                "on_failure_only": True,
+            },
+        ).json()
+
+        cue_res = client.get(
+            "/v1/context",
+            headers=device.headers,
+            params={
+                "repo": "acme/eval",
+                "branch": "main",
+                "query": "OOMKilled background dream worker pod while running on macOS laptop",
+            },
+        ).json()
+        cue_ids = [m["id"] for m in cue_res["memories"]]
+        assert cue_ids[0] == with_cues["id"]
+        assert without_cues["id"] not in cue_ids[:1]
+        assert avoided["id"] not in cue_ids
+
+        branch_res = client.get(
+            "/v1/context",
+            headers=device.headers,
+            params={
+                "repo": "acme/eval",
+                "branch": "feat/eval-branch",
+                "query": "chat responses",
+            },
+        ).json()
+        branch_ids = [m["id"] for m in branch_res["memories"]]
+        assert branch_ids[0] == active_branch["id"]
+        assert other_branch["id"] not in branch_ids
+
+        proactive_res = client.get(
+            "/v1/context",
+            headers=device.headers,
+            params={
+                "repo": "acme/eval",
+                "branch": "main",
+                "query": "UndefinedTable relation test_users does not exist",
+            },
+        ).json()
+        assert repair["id"] not in [m["id"] for m in proactive_res["memories"]]
+
+        fallback_res = client.post(
+            "/v1/memories/fallback",
+            headers=device.headers,
+            json={
+                "repo": "acme/eval",
+                "branch": "main",
+                "error": "psycopg.errors.UndefinedTable: relation test_users does not exist",
+                "limit": 1,
+            },
+        ).json()
+        assert [m["id"] for m in fallback_res["memories"]] == [repair["id"]]
