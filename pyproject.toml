@@ -56,7 +56,10 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["db: requires a real Postgres with pgvector (SOMNIA_TEST_DATABASE_URL)"]
+markers = [
+    "db: requires a real Postgres with pgvector (SOMNIA_TEST_DATABASE_URL)",
+    "instant: full-stack pgvector E2E that must finish in under 5 seconds",
+]
 
 [[tool.mypy.overrides]]
 module = "pixeltable"
