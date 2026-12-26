@@ -38,6 +38,7 @@ from somnia.dream.review import MemorySlot, PendingSession, Review, same_home
 from somnia.ingestion.redaction import redact_secrets
 from somnia.memory.conflicts import resolve_conflict
 from somnia.memory.curation import InvalidMergeError, merge_memory_rows
+from somnia.memory.dream_protection import is_pinned, pinned_among
 from somnia.memory.dream_provenance import (
     absorb_provenance,
     merge_provenance,
@@ -143,6 +144,10 @@ def _apply_action(
                 merged = [m for m in (_resolve(r, ids) for r in action.merge_ids) if m != keep]
                 if not merged:
                     return None
+                if pinned_among(conn, merged):
+                    raise StaleActionError("a pinned memory is not merged away")
+                if action.content is not None and is_pinned(conn, keep):
+                    raise StaleActionError("a pinned memory's content is not rewritten by a merge")
                 vector = (
                     None
                     if action.content is None
@@ -157,6 +162,20 @@ def _apply_action(
             case SupersedeAction():
                 old, new = _resolve(action.old_id, ids), _resolve(action.new_id, ids)
                 rows = _lock_active(conn, user_id, [old, new])
+                if is_pinned(conn, old):
+                    record_conflict(
+                        conn,
+                        user_id=user_id,
+                        repo=rows[old].repo,
+                        existing_id=old,
+                        candidate_id=new,
+                        outcome="flagged",
+                        rationale=f"dream agent: pinned memory kept for review: {action.rationale}",
+                        session_id=None,
+                        now=now,
+                    )
+                    counts.conflicts_flagged += 1
+                    return None
                 if rows[new].scope != "global" and not same_home(rows[old], rows[new]):
                     raise InvalidMergeError("a replacement must share scope, repo and branch")
                 _replace_through_conflict(
@@ -199,6 +218,8 @@ def _apply_action(
             case PromoteAction():
                 memory_id = _resolve(action.memory_id, ids)
                 slot = _lock_active(conn, user_id, [memory_id])[memory_id]
+                if is_pinned(conn, memory_id):
+                    raise StaleActionError("a pinned memory is not promoted away")
                 if slot.scope == "branch":
                     memory_id = _lift_to_repo(conn, user_id, memory_id, now, action.rationale)
                 return memory_id, action.section

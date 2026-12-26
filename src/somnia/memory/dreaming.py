@@ -13,6 +13,7 @@ from somnia.db.client import Conn
 from somnia.dream.agent import DreamAgent
 from somnia.dream.run import dream_user_with_agent
 from somnia.memory.consolidate import consolidate_session, sessions_needing_dream
+from somnia.memory.dream_protection import archive_expired_and_stale
 from somnia.memory.memory_store import decay_unused
 from somnia.memory.models import Embedder, Llm
 from somnia.memory.profile_builder import profile_repos, rebuild_profile
@@ -129,6 +130,7 @@ def _dream_for_user(
                 consolidate_session(conn, session, llm, embedder, policy, counts, now)
                 flush_usage(conn, user_id, embedder, llm)
         with conn.transaction():
+            archive_expired_and_stale(conn, user_id, now)
             counts.memories_decayed = decay_unused(
                 conn,
                 user_id,

@@ -16,6 +16,7 @@ from somnia.dream.agent import AgentOutcome, DreamAgent
 from somnia.dream.apply import apply_review, user_dream_lock
 from somnia.dream.review import PendingSession, Review, review_plan
 from somnia.dream.tools import DreamTools, MemoryBrief
+from somnia.memory.dream_protection import archive_expired_and_stale
 from somnia.memory.memory_store import decay_unused
 from somnia.memory.models import Embedder, ProfileSection
 from somnia.memory.profile_builder import SectionByType, profile_repos, rebuild_profile
@@ -193,6 +194,7 @@ def _decay_and_profile(
 ) -> None:
     """Decay idle memories, rebuild the profiles, then set promoted learning sections."""
     with conn.transaction():
+        archive_expired_and_stale(conn, user_id, now)
         counts.memories_decayed = decay_unused(
             conn, user_id, now, policy.decay_after_days, policy.decay_factor, policy.min_confidence
         )
