@@ -758,6 +758,8 @@ export interface components {
              * @default false
              */
             disputed: boolean;
+            /** Disputed Against */
+            disputed_against?: string | null;
             /** Id */
             id: string;
             /** Scope */
@@ -772,7 +774,14 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "memory" | "chunk";
+            source: "memory" | "chunk" | "linked_memory";
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** Stale Reason */
+            stale_reason?: string | null;
             /** Type */
             type: ("fact" | "decision" | "convention" | "gotcha" | "todo" | "procedure") | null;
         };
@@ -1778,6 +1787,7 @@ export interface operations {
                 k?: number;
                 query?: string | null;
                 checkpoint_first?: boolean;
+                files?: string[] | null;
             };
             header?: {
                 authorization?: string | null;

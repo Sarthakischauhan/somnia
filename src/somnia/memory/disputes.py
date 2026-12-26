@@ -16,6 +16,7 @@ from somnia.db.client import Conn
 class OpenDisputes(BaseModel):
     withheld: frozenset[UUID]
     disputed: frozenset[UUID]
+    against: dict[UUID, UUID] = {}
 
 
 class _PairRow(BaseModel):
@@ -38,4 +39,5 @@ def load_open_disputes(conn: Conn) -> OpenDisputes:
     return OpenDisputes(
         withheld=withheld,
         disputed=frozenset(p.newer for p in pairs) - withheld,
+        against={p.newer: p.older for p in pairs if p.newer not in withheld},
     )

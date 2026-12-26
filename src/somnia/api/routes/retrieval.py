@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from somnia.config import ApiSettings
 from somnia.db.client import Conn
 from somnia.memory.models import Embedder
+from somnia.memory.provenance import normalize_file_paths
 from somnia.memory.retrieval import (
     ContextRequest,
     RetrievalWeights,
@@ -16,6 +17,8 @@ from somnia.memory.retrieval import (
     build_session_context,
 )
 from somnia.memory.tokenizer import TiktokenCounter
+
+MAX_CONTEXT_FILES = 25
 
 
 def build_context_router(
@@ -26,6 +29,7 @@ def build_context_router(
 ) -> APIRouter:
     counter = TiktokenCounter(settings.token_encoding)
     router = APIRouter(prefix="/v1", tags=["retrieval"])
+
     Db = Annotated[Conn, Depends(scoped, scope="function")]  # noqa: N806 - type alias
 
     @router.get("/context")
@@ -37,6 +41,7 @@ def build_context_router(
         k: Annotated[int, Query(ge=1, le=100)] = 10,
         query: Annotated[str | None, Query()] = None,
         checkpoint_first: bool = False,
+        files: Annotated[list[str] | None, Query()] = None,
     ) -> SessionContext:
         request = ContextRequest(
             repo=repo,
@@ -44,6 +49,7 @@ def build_context_router(
             k=k,
             query=query,
             checkpoint_first=checkpoint_first,
+            files=normalize_file_paths(files or [])[:MAX_CONTEXT_FILES],
             token_budget=token_budget or settings.default_token_budget,
         )
         weights = RetrievalWeights(

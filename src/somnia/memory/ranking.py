@@ -14,6 +14,7 @@ supersedes outdated facts. Confidence only breaks exact ties.
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -32,6 +33,9 @@ class MemoryCandidateRow(BaseModel):
     similarity: float
     vector_rank: int | None
     text_rank: int | None
+    file_paths: list[str] = []
+    stale_at: datetime | None = None
+    stale_reason: str | None = None
 
 
 class RankedMemory(BaseModel):
@@ -42,6 +46,8 @@ class RankedMemory(BaseModel):
     confidence: float
     similarity: float
     score: float
+    stale_reason: str | None = None
+    stale: bool = False
 
 
 def fused_relevance(vector_rank: int | None, text_rank: int | None) -> float:
@@ -65,3 +71,52 @@ def rank_memories(rows: Sequence[MemoryCandidateRow]) -> list[RankedMemory]:
         for row in rows
     ]
     return sorted(ranked, key=lambda m: (-m.score, -m.confidence, m.id))
+
+
+EXACT_PATH_BOOST = 0.25
+PARENT_DIR_BOOST = 0.10
+MAX_BOOSTED_SCORE = 1.25
+STALE_FACTOR = 0.5
+
+
+def _parent(path: str) -> str:
+    return path.rsplit("/", 1)[0] if "/" in path else ""
+
+
+def file_proximity_boost(memory_paths: Sequence[str], files: Sequence[str]) -> float:
+    """+0.25 when a memory is anchored to one of FILES, +0.10 when anchored to another file
+    in the same directory, 0 otherwise."""
+    if not memory_paths or not files:
+        return 0.0
+    if set(memory_paths) & set(files):
+        return EXACT_PATH_BOOST
+    if {_parent(p) for p in memory_paths} & {_parent(f) for f in files}:
+        return PARENT_DIR_BOOST
+    return 0.0
+
+
+def apply_provenance(
+    ranked: Sequence[RankedMemory],
+    rows: Sequence[MemoryCandidateRow],
+    files: Sequence[str],
+) -> list[RankedMemory]:
+    """Adds the file-proximity boost (capped at 1.25), halves stale memories' scores, and
+    re-sorts. RANKED must come from rank_memories over ROWS."""
+    by_id = {row.id: row for row in rows}
+    rescored: list[RankedMemory] = []
+    for memory in ranked:
+        row = by_id[memory.id]
+        score = min(memory.score + file_proximity_boost(row.file_paths, files), MAX_BOOSTED_SCORE)
+        stale = row.stale_at is not None
+        if stale:
+            score *= STALE_FACTOR
+        rescored.append(
+            memory.model_copy(
+                update={
+                    "score": score,
+                    "stale": stale,
+                    "stale_reason": row.stale_reason if stale else None,
+                }
+            )
+        )
+    return sorted(rescored, key=lambda m: (-m.score, -m.confidence, m.id))
