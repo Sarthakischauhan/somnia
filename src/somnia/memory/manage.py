@@ -10,12 +10,14 @@ from pydantic import BaseModel, Field
 
 from somnia.db.client import MAX_OFFSET, Conn
 from somnia.memory.models import MemoryScope, MemoryType
+from somnia.memory.provenance import normalize_file_paths
 from somnia.sessions.models import SessionRecord
 
 _COLUMNS = (
     "id, type, scope, repo, branch, content, confidence, use_count, last_used_at,"
     " created_at, updated_at, archived_at, superseded_by, source_session_ids,"
-    " pinned, valid_from, valid_until"
+    " pinned, valid_from, valid_until,"
+    " file_paths, git_commit, verified_at, stale_at, stale_reason"
 )
 
 
@@ -37,6 +39,11 @@ class MemoryRecord(BaseModel):
     pinned: bool
     valid_from: datetime
     valid_until: datetime | None
+    file_paths: list[str]
+    git_commit: str | None
+    verified_at: datetime | None
+    stale_at: datetime | None
+    stale_reason: str | None
 
 
 MemorySort = Literal[
@@ -83,6 +90,8 @@ class MemoryPatch(BaseModel):
     archived: bool | None = None
     pinned: bool | None = None
     valid_until: datetime | None = None
+    file_paths: list[str] | None = None
+    git_commit: str | None = None
 
 
 _FILTER_SQL = (
@@ -189,6 +198,14 @@ def patch_memory(
                 " pinned = case when %(set_pinned)s then %(pinned)s::boolean else pinned end,"
                 " valid_until = case when %(set_valid_until)s then %(valid_until)s::timestamptz"
                 "   else valid_until end,"
+                " file_paths = case when %(set_paths)s then %(file_paths)s::text[]"
+                "   else file_paths end,"
+                " git_commit = case when %(set_commit)s then %(git_commit)s::text"
+                "   else git_commit end,"
+                " stale_at = case when %(set_paths)s or %(set_commit)s then null"
+                "   else stale_at end,"
+                " stale_reason = case when %(set_paths)s or %(set_commit)s then null"
+                "   else stale_reason end,"
                 " updated_at = now() where id = %(id)s returning " + _COLUMNS,
                 {
                     "content": patch.content,
@@ -200,6 +217,10 @@ def patch_memory(
                     "pinned": patch.pinned,
                     "set_valid_until": "valid_until" in fields,
                     "valid_until": patch.valid_until,
+                    "set_paths": "file_paths" in fields and patch.file_paths is not None,
+                    "file_paths": normalize_file_paths(patch.file_paths or []),
+                    "set_commit": "git_commit" in fields and patch.git_commit is not None,
+                    "git_commit": patch.git_commit,
                     "id": memory_id,
                 },
             )

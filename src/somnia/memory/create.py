@@ -18,6 +18,7 @@ from somnia.db.vectors import to_vector_literal
 from somnia.ingestion.redaction import redact_secrets
 from somnia.memory.manage import MemoryRecord, get_memory
 from somnia.memory.models import Embedder, MemoryScope, MemoryType
+from somnia.memory.provenance import normalize_file_paths, union_file_paths
 
 
 class MemoryCreate(BaseModel):
@@ -30,6 +31,8 @@ class MemoryCreate(BaseModel):
     valid_until: datetime | None = None
     confidence: float = Field(default=0.85, ge=0, le=1)
     supersedes_id: UUID | None = None
+    file_paths: list[str] = Field(default_factory=list)
+    git_commit: str | None = None
 
     @model_validator(mode="after")
     def scope_matches_location(self) -> "MemoryCreate":
@@ -104,13 +107,33 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
         raise EmptyContentError("content is empty after secret redaction")
     try:
         with conn.transaction():
+            paths = normalize_file_paths(body.file_paths)
             duplicate = _duplicate(conn, body, content)
             if duplicate is not None:
+                stored = conn.execute(
+                    "select file_paths from public.memories where id = %s for update", (duplicate,)
+                ).fetchone()
+                merged = union_file_paths(
+                    [str(p) for p in stored[0]] if stored is not None else [], paths
+                )
                 conn.execute(
                     "update public.memories set updated_at = now(),"
                     " pinned = pinned or %s, confidence = greatest(confidence, %s),"
-                    " valid_until = coalesce(%s, valid_until) where id = %s",
-                    (body.pinned, body.confidence, body.valid_until, duplicate),
+                    " valid_until = coalesce(%s, valid_until), file_paths = %s,"
+                    " git_commit = coalesce(%s, git_commit),"
+                    " stale_at = case when %s then null else stale_at end,"
+                    " stale_reason = case when %s then null else stale_reason end"
+                    " where id = %s",
+                    (
+                        body.pinned,
+                        body.confidence,
+                        body.valid_until,
+                        merged,
+                        body.git_commit,
+                        bool(paths) or body.git_commit is not None,
+                        bool(paths) or body.git_commit is not None,
+                        duplicate,
+                    ),
                 )
                 if body.supersedes_id is not None:
                     _supersede(conn, body.supersedes_id, duplicate)
@@ -121,8 +144,8 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
             vector = embedder.embed([content])[0]
             row = conn.execute(
                 "insert into public.memories (user_id, type, scope, repo, branch, content,"
-                " embedding, confidence, pinned, valid_until)"
-                " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s)"
+                " embedding, confidence, pinned, valid_until, file_paths, git_commit)"
+                " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s, %s)"
                 " returning id",
                 (
                     _caller(conn),
@@ -135,6 +158,8 @@ def create_memory(conn: Conn, body: MemoryCreate, embedder: Embedder) -> Created
                     body.confidence,
                     body.pinned,
                     body.valid_until,
+                    paths,
+                    body.git_commit,
                 ),
             ).fetchone()
             if row is None:

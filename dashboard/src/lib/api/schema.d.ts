@@ -1022,6 +1022,10 @@ export interface components {
             confidence: number;
             /** Content */
             content: string;
+            /** File Paths */
+            file_paths?: string[];
+            /** Git Commit */
+            git_commit?: string | null;
             /**
              * Pinned
              * @default false
@@ -1092,6 +1096,10 @@ export interface components {
             confidence?: number | null;
             /** Content */
             content?: string | null;
+            /** File Paths */
+            file_paths?: string[] | null;
+            /** Git Commit */
+            git_commit?: string | null;
             /** Pinned */
             pinned?: boolean | null;
             /** Type */
@@ -1114,6 +1122,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** File Paths */
+            file_paths: string[];
+            /** Git Commit */
+            git_commit: string | null;
             /**
              * Id
              * Format: uuid
@@ -1132,6 +1144,10 @@ export interface components {
             scope: "global" | "repo" | "branch";
             /** Source Session Ids */
             source_session_ids: string[];
+            /** Stale At */
+            stale_at: string | null;
+            /** Stale Reason */
+            stale_reason: string | null;
             /** Superseded By */
             superseded_by: string | null;
             /**
@@ -1153,6 +1169,8 @@ export interface components {
             valid_from: string;
             /** Valid Until */
             valid_until: string | null;
+            /** Verified At */
+            verified_at: string | null;
         };
         /** MessageEvent */
         MessageEvent: {

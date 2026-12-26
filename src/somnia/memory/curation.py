@@ -66,7 +66,8 @@ class SimilarMemory(BaseModel):
 _SIMILAR_COLUMNS = (
     "m.id, m.type, m.scope, m.repo, m.branch, m.content, m.confidence, m.use_count,"
     " m.last_used_at, m.created_at, m.updated_at, m.archived_at, m.superseded_by,"
-    " m.source_session_ids, m.pinned, m.valid_from, m.valid_until"
+    " m.source_session_ids, m.pinned, m.valid_from, m.valid_until,"
+    " m.file_paths, m.git_commit, m.verified_at, m.stale_at, m.stale_reason"
 )
 
 
