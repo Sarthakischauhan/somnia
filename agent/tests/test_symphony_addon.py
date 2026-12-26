@@ -19,7 +19,7 @@ def test_symphony_addon_dispatches_ordered_ingest_off_the_run_loop(
 ) -> None:
     snapshot = load_addons([ADDONS])
     assert not snapshot.failed
-    assert snapshot.tool_names == {"somnia_resume"}
+    assert snapshot.tool_names == {"somnia_resume", "somnia_remember", "somnia_search"}
     assert [command.name for command in snapshot.commands] == ["somnia-resume"]
     (addon,) = snapshot.loaded
     assert addon.dispose is not None
