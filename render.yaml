@@ -50,7 +50,7 @@ services:
   - type: web
     name: somnia-dashboard
     runtime: node
-    rootDir: dashboard
+    rootDir: clients/dashboard
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /

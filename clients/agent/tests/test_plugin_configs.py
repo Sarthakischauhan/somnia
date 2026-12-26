@@ -9,7 +9,7 @@ import pytest
 
 from somnia_agent.cli import build_parser
 
-PLUGINS = Path(__file__).parents[2] / "plugins"
+PLUGINS = Path(__file__).parents[3] / "plugins"
 
 
 def _commands(path: Path) -> dict[str, list[list[str]]]:

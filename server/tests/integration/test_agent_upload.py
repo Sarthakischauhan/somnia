@@ -16,7 +16,7 @@ from somnia.database import Conn
 from somnia.ingestion import payload_redaction, redaction
 from tests.conftest import REPO_ROOT, Device
 
-FIXTURES = REPO_ROOT / "agent" / "tests" / "fixtures" / "claude_code"
+FIXTURES = REPO_ROOT / "clients" / "agent" / "tests" / "fixtures" / "claude_code"
 
 
 def test_agent_redactor_matches_server() -> None:

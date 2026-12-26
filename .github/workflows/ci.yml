@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: agent
+        working-directory: clients/agent
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -60,20 +60,20 @@ jobs:
       - name: Tests (fixture hook payloads per harness)
         run: uv run pytest -v
       - name: Install scripts parse
-        run: bash -n ../plugins/codex/install.sh && bash -n ../plugins/grok/install.sh
+        run: bash -n ../../plugins/codex/install.sh && bash -n ../../plugins/grok/install.sh
 
   web:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dashboard
+        working-directory: clients/dashboard
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22.23.4
           cache: npm
-          cache-dependency-path: dashboard/package-lock.json
+          cache-dependency-path: clients/dashboard/package-lock.json
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
