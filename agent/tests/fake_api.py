@@ -22,6 +22,8 @@ class FakeState:
     closed: list[str] = field(default_factory=list)
     context_queries: list[dict[str, list[str]]] = field(default_factory=list)
     hang_seconds: float = 0.0
+    memory_writes: list[tuple[str, str, dict[str, JsonValue]]] = field(default_factory=list)
+    anchored: list[JsonValue] = field(default_factory=list)
 
 
 def context_body() -> dict[str, JsonValue]:
@@ -119,12 +121,56 @@ def _handler(state: FakeState) -> type[BaseHTTPRequestHandler]:
                 self._send(200, context_body())
             elif url.path == "/v1/admin/repos":
                 self._send(200, [])
+            elif url.path == "/v1/memories/anchored":
+                state.context_queries.append(parse_qs(url.query))
+                self._send(200, state.anchored)
             else:
                 self._send(404, {"detail": "not found"})
+
+        def do_PATCH(self) -> None:
+            self._memory_write("PATCH")
+
+        def _memory_write(self, method: str) -> None:
+            path = urlparse(self.path).path
+            body = self._body()
+            state.memory_writes.append((method, path, body))
+            parts = path.strip("/").split("/")
+            if parts == ["v1", "memories", "staleness"]:
+                checks = body.get("checks", [])
+                assert isinstance(checks, list)
+                updated: list[JsonValue] = []
+                for check in checks:
+                    assert isinstance(check, dict)
+                    stale = check["status"] == "stale"
+                    updated.append(
+                        {
+                            "id": check["memory_id"],
+                            "file_paths": [],
+                            "stale_at": "2026-10-15T12:00:00Z" if stale else None,
+                            "stale_reason": check.get("reason") if stale else None,
+                        }
+                    )
+                self._send(200, {"updated": updated, "not_found": []})
+                return
+            memory_id = parts[2] if len(parts) > 2 else "11111111-1111-1111-1111-111111111111"
+            record: dict[str, JsonValue] = {
+                "id": memory_id,
+                "type": body.get("type", "fact"),
+                "scope": body.get("scope", "repo"),
+                "content": body.get("content", "stored"),
+                "pinned": body.get("pinned", False),
+                "archived_at": "2026-10-15T12:00:00Z" if parts[-1] == "forget" else None,
+                "file_paths": body.get("file_paths", []),
+                "git_commit": body.get("git_commit"),
+            }
+            self._send(201 if method == "POST" and len(parts) == 2 else 200, record)
 
         def do_POST(self) -> None:
             time.sleep(state.hang_seconds)
             parts = urlparse(self.path).path.strip("/").split("/")
+            if len(parts) >= 2 and parts[1] == "memories":
+                self._memory_write("POST")
+                return
             body = self._body()
             if parts == ["v1", "sessions"]:
                 sid = str(uuid.uuid4())

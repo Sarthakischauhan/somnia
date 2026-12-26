@@ -1,8 +1,9 @@
-"""Optional stdio MCP server: search_memory, status, continue_session.
+"""Optional stdio MCP server: search_memory, status, continue_session, and memory CRUD.
 
 Results come back as tool results (a user-turn suffix), wrapped as untrusted data.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
@@ -10,20 +11,34 @@ from mcp.server.mcpserver import MCPServer
 from somnia_agent.api import SomniaClient, make_http
 from somnia_agent.config import detect, load_config
 from somnia_agent.context_format import UNTRUSTED_NOTE, render_context
+from somnia_agent.memory_commands import forget, pin_memory, remember, report_stale
 from somnia_agent.spool import acked_seq, read_events, read_meta, sessions_root
 
 HTTP_TIMEOUT = 10.0
 NOT_CONFIGURED = "somnia is not configured on this device: run `somnia-agent login`."
 
 
-def _client_context(query: str | None, token_budget: int, k: int, *, with_checkpoint: bool) -> str:
+def _client_context(
+    query: str | None,
+    token_budget: int,
+    k: int,
+    *,
+    with_checkpoint: bool,
+    files: Sequence[str] | None = None,
+) -> str:
     config = load_config()
     if config is None:
         return NOT_CONFIGURED
     git = detect(Path.cwd())
     with make_http(config, HTTP_TIMEOUT) as http:
         context = SomniaClient(http).context(
-            git.repo, git.branch, token_budget, k, query, checkpoint_first=with_checkpoint
+            git.repo,
+            git.branch,
+            token_budget,
+            k,
+            query,
+            checkpoint_first=with_checkpoint,
+            files=files,
         )
     if not with_checkpoint:
         context = context.model_copy(update={"checkpoint": None})
@@ -31,9 +46,41 @@ def _client_context(query: str | None, token_budget: int, k: int, *, with_checkp
     return rendered or f"No somnia memory yet for {git.repo}@{git.branch}."
 
 
-def search_memory(query: str, k: int = 8, token_budget: int = 1500) -> str:
-    """Search somnia memory for this repo and branch (vector and full-text search)."""
-    return _client_context(query, token_budget, k, with_checkpoint=False)
+def search_memory(
+    query: str, k: int = 8, token_budget: int = 1500, files: list[str] | None = None
+) -> str:
+    """Search somnia memory for this repo and branch (vector and full-text search).
+
+    FILES lists repo-relative paths being worked on; memories anchored to them rank higher.
+    """
+    return _client_context(query, token_budget, k, with_checkpoint=False, files=files)
+
+
+def remember_tool(
+    content: str,
+    type: str = "fact",
+    scope: str = "repo",
+    pinned: bool = False,
+    file_paths: list[str] | None = None,
+    valid_days: float | None = None,
+) -> str:
+    """Store a memory for this repo, anchored to FILE_PATHS and the current git commit."""
+    return remember(content, type, scope, pinned, file_paths or [], valid_days)
+
+
+def forget_tool(memory_id: str, reason: str = "") -> str:
+    """Archive a memory (never deleted) and retire the profile entries it backs."""
+    return forget(memory_id, reason)
+
+
+def pin_memory_tool(memory_id: str, pinned: bool = True) -> str:
+    """Pin a memory so it is packed first and never decays, or unpin it with pinned=false."""
+    return pin_memory(memory_id, pinned)
+
+
+def report_stale_tool(memory_id: str, reason: str) -> str:
+    """Mark a memory stale when the code shows it is outdated."""
+    return report_stale(memory_id, reason)
 
 
 def continue_session(token_budget: int = 2000) -> str:
@@ -75,6 +122,10 @@ def build_server() -> MCPServer:
     server.tool()(search_memory)
     server.tool()(continue_session)
     server.tool()(status)
+    server.tool(name="remember")(remember_tool)
+    server.tool(name="forget")(forget_tool)
+    server.tool(name="pin_memory")(pin_memory_tool)
+    server.tool(name="report_stale")(report_stale_tool)
     return server
 
 

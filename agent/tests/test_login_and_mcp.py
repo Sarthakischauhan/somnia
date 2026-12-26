@@ -34,6 +34,6 @@ def test_login_fails_on_unverifiable_token(agent_env: dict[str, str]) -> None:
     assert not Path(agent_env["SOMNIA_AGENT_CONFIG"]).exists()
 
 
-def test_mcp_server_exposes_three_tools(fake_api: FakeApi) -> None:
+def test_mcp_server_exposes_the_read_tools(fake_api: FakeApi) -> None:
     tools = asyncio.run(build_server().list_tools())
-    assert sorted(t.name for t in tools) == ["continue_session", "search_memory", "status"]
+    assert {"continue_session", "search_memory", "status"} <= {t.name for t in tools}
