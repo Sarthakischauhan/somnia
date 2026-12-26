@@ -11,16 +11,16 @@ import pytest
 from pydantic import SecretStr
 
 from somnia.config import DreamPolicy, ProviderSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.agent import DreamAgent
 from somnia.dream.apply import apply_review
+from somnia.dream.dreaming import run_dream
 from somnia.dream.plan import parse_plan
 from somnia.dream.review import review_plan
 from somnia.dream.run import dry_run, pending_sessions, propose
 from somnia.dream.tools import DreamTools
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import SymphonyLlm
-from somnia.memory.run_log import DreamCounts
+from somnia.memories.inference import SymphonyLlm
+from somnia.memories.run_log import DreamCounts
 from tests.conftest import FIXED_NOW, TestDatabase
 from tests.fixtures.dream_fixture import Seeded, load_fixture, score, seed
 from tests.fixtures.providers import FakeEmbedder, FakeLlm

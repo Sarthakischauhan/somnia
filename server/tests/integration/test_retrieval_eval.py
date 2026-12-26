@@ -3,7 +3,7 @@
 import pytest
 
 from scripts.eval_retrieval import K_VALUES, evaluate, load_fixture
-from somnia.db.client import Conn
+from somnia.database import Conn
 from tests.conftest import TestDatabase
 
 pytestmark = pytest.mark.db

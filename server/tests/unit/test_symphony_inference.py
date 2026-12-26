@@ -6,7 +6,7 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from somnia.config import ProviderSettings
-from somnia.memory.inference import SymphonyLlm
+from somnia.memories.inference import SymphonyLlm
 
 
 def _stream(*deltas: dict[str, object]) -> httpx.Response:

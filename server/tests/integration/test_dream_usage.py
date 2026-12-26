@@ -8,10 +8,10 @@ import pytest
 from pydantic import SecretStr
 
 from somnia.config import DreamPolicy, ProviderSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.agent import DreamAgent
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import SymphonyLlm
+from somnia.dream.dreaming import run_dream
+from somnia.memories.inference import SymphonyLlm
 from tests.conftest import FIXED_NOW
 from tests.fixtures.dream_fixture import load_fixture, seed
 from tests.fixtures.providers import FakeEmbedder

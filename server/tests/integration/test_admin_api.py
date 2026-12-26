@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
-from somnia.memory.dreaming import run_dream
-from somnia.memory.run_log import claim_requested_run
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
+from somnia.memories.run_log import claim_requested_run
 from tests.conftest import FIXED_NOW, Device, make_device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

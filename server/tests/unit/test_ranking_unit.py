@@ -2,14 +2,14 @@ import uuid
 
 import pytest
 
-from somnia.memory.packing import pack_under_budget
-from somnia.memory.ranking import (
+from somnia.memories.tokenizer import TiktokenCounter
+from somnia.retrieval.packing import pack_under_budget
+from somnia.retrieval.ranking import (
     RRF_K,
     MemoryCandidateRow,
     fused_relevance,
     rank_memories,
 )
-from somnia.memory.tokenizer import TiktokenCounter
 
 
 def _row(

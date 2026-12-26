@@ -11,8 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import errors
 
-from somnia.db.client import Conn, user_transaction
-from somnia.db.vectors import to_vector_literal
+from somnia.database import Conn, user_transaction
+from somnia.vectors import to_vector_literal
 from tests.conftest import FIXED_NOW, Device, TestDatabase, make_device
 from tests.fixtures.providers import FakeEmbedder
 

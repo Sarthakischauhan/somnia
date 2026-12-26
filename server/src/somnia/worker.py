@@ -10,15 +10,15 @@ from threading import Event
 import psycopg
 
 from somnia.config import ProviderSettings, WorkerSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.agent import DreamAgent
+from somnia.dream.dreaming import run_dream
 from somnia.ingestion.pipeline import process_pending_events
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
-from somnia.memory.models import Embedder, Llm
-from somnia.memory.run_log import claim_requested_run, retry_run
-from somnia.memory.spend import COST_LIMIT_USD, spend_reservation
-from somnia.memory.triggers import enqueue_chunk_thresholds, enqueue_idle_sessions
+from somnia.memories.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
+from somnia.memories.models import Embedder, Llm
+from somnia.memories.run_log import claim_requested_run, retry_run
+from somnia.memories.spend import COST_LIMIT_USD, spend_reservation
+from somnia.memories.triggers import enqueue_chunk_thresholds, enqueue_idle_sessions
 
 log = logging.getLogger("somnia.worker")
 

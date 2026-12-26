@@ -5,8 +5,7 @@ import math
 import re
 from collections.abc import Sequence
 
-from somnia.db.vectors import EMBEDDING_DIM
-from somnia.memory.models import (
+from somnia.memories.models import (
     MemoryCandidate,
     MemoryScope,
     MemoryType,
@@ -15,6 +14,7 @@ from somnia.memory.models import (
     ReconcileDecision,
     SessionDigest,
 )
+from somnia.vectors import EMBEDDING_DIM
 
 _WORD = re.compile(r"[a-z0-9_]+")
 _MESSAGE_LINE = re.compile(r"^\[message:(?P<role>\w+)\] (?P<text>.*)$")

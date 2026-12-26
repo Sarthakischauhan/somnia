@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
 from somnia.ingestion.pipeline import process_pending_events
-from somnia.memory.dreaming import run_dream
-from somnia.memory.run_log import claim_requested_run
-from somnia.memory.triggers import enqueue_chunk_thresholds, enqueue_idle_sessions
+from somnia.memories.run_log import claim_requested_run
+from somnia.memories.triggers import enqueue_chunk_thresholds, enqueue_idle_sessions
 from tests.conftest import FIXED_NOW, Device, post_session
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 
@@ -126,7 +126,7 @@ def test_worker_retries_a_failed_dream_without_partial_writes(
     from pydantic import SecretStr
 
     from somnia.config import WorkerSettings
-    from somnia.memory.models import SessionDigest
+    from somnia.memories.models import SessionDigest
     from somnia.worker import _tick
 
     class FailingLlm(FakeLlm):

@@ -8,12 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
 from somnia.ingestion.pipeline import process_pending_events
-from somnia.memory.candidates import ChunkCandidateRow
-from somnia.memory.dreaming import run_dream
-from somnia.memory.hybrid import chunk_items, merge_ranked
-from somnia.memory.ranking import RankedMemory
+from somnia.retrieval.candidates import ChunkCandidateRow
+from somnia.retrieval.hybrid import chunk_items, merge_ranked
+from somnia.retrieval.ranking import RankedMemory
 from tests.conftest import FIXED_NOW, Device, post_session
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 import tiktoken
 
-from somnia.memory.models import ProfileItem
+from somnia.memories.models import ProfileItem
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 
 _ENCODING = tiktoken.get_encoding("o200k_base")

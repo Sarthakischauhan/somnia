@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.plan import parse_plan
 from somnia.dream.review import review_plan
 from somnia.dream.run import pending_sessions

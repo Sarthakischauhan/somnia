@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import MAX_OFFSET, Conn
-from somnia.db.vectors import to_vector_literal
-from somnia.memory.dreaming import run_dream
+from somnia.database import MAX_OFFSET, Conn
+from somnia.dream.dreaming import run_dream
+from somnia.vectors import to_vector_literal
 from tests.conftest import FIXED_NOW, Device, make_device, post_session
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.ingestion.event_models import EventIn
 from somnia.ingestion.payload_redaction import redact_json
 

@@ -11,7 +11,7 @@ from uuid import UUID
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
-from somnia.db.client import Conn, user_transaction
+from somnia.database import Conn, user_transaction
 from somnia.dream.plan import (
     DreamAction,
     DreamPlan,
@@ -24,7 +24,7 @@ from somnia.dream.plan import (
     SessionCheckpoint,
     SupersedeAction,
 )
-from somnia.memory.models import MemoryScope
+from somnia.memories.models import MemoryScope
 
 
 class PendingSession(BaseModel):

@@ -17,16 +17,16 @@ from core_harness import Tool
 from psycopg.rows import class_row
 from pydantic import BaseModel, JsonValue, TypeAdapter
 
-from somnia.db.client import Conn, user_transaction
-from somnia.db.vectors import to_vector_literal
+from somnia.database import Conn, user_transaction
 from somnia.ingestion.event_models import EVENT_ADAPTER
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
-from somnia.memory.candidates import memory_candidates, text_query
-from somnia.memory.conflicts import list_conflicts
-from somnia.memory.manage import get_memory as load_memory
-from somnia.memory.models import Embedder, MemoryScope, MemoryType
-from somnia.memory.ranking import rank_memories
+from somnia.memories.conflicts import list_conflicts
+from somnia.memories.manage import get_memory as load_memory
+from somnia.memories.models import Embedder, MemoryScope, MemoryType
+from somnia.retrieval.candidates import memory_candidates, text_query
+from somnia.retrieval.ranking import rank_memories
+from somnia.vectors import to_vector_literal
 
 _EVENT_CHARS = 600
 _MAX_LIMIT = 25

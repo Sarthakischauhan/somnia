@@ -21,10 +21,10 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, SecretStr
 
 from scripts.benchmark_memory import database
-from somnia.api.app import create_app
 from somnia.config import ApiSettings
-from somnia.db.vectors import to_vector_literal
-from somnia.memory.models import MemoryScope, MemoryType
+from somnia.main import create_app
+from somnia.memories.models import MemoryScope, MemoryType
+from somnia.vectors import to_vector_literal
 from tests.conftest import ROOT, make_device
 from tests.fixtures.providers import FakeEmbedder
 

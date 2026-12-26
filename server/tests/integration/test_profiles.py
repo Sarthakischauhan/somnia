@@ -8,11 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
-from somnia.memory.dreaming import run_dream
-from somnia.memory.models import ProfileItem, ProfileSection
-from somnia.memory.profile_builder import rebuild_profile
-from somnia.memory.tokenizer import TiktokenCounter
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
+from somnia.memories.models import ProfileItem, ProfileSection
+from somnia.memories.profile_builder import rebuild_profile
+from somnia.memories.tokenizer import TiktokenCounter
 from tests.conftest import FIXED_NOW, Device, make_device, post_session
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

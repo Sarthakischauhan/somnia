@@ -10,11 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from somnia.api.app import create_app
-from somnia.api.auth import resolve_principal
+from somnia.auth.dependencies import resolve_principal
+from somnia.auth.service import create_device
 from somnia.config import ApiSettings
-from somnia.db.client import Conn, user_transaction
-from somnia.devices.manage import create_device
+from somnia.database import Conn, user_transaction
+from somnia.main import create_app
 from tests.conftest import Device, make_device
 from tests.conftest import TestDatabase as Database
 from tests.fixtures.providers import FakeEmbedder

@@ -14,9 +14,9 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from somnia.db.client import Conn
-from somnia.db.vectors import to_vector_literal
-from somnia.memory.models import MemoryScope, MemoryType
+from somnia.database import Conn
+from somnia.memories.models import MemoryScope, MemoryType
+from somnia.vectors import to_vector_literal
 from tests.conftest import make_device
 from tests.fixtures.providers import FakeEmbedder
 

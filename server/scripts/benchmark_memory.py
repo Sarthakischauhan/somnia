@@ -20,12 +20,12 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
-from somnia.api.app import create_app
 from somnia.config import ApiSettings, DreamPolicy, ProviderSettings
+from somnia.dream.dreaming import run_dream
 from somnia.ingestion.pipeline import process_pending_events
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
-from somnia.memory.models import (
+from somnia.main import create_app
+from somnia.memories.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
+from somnia.memories.models import (
     Embedder,
     Llm,
     ProfileItem,
@@ -33,7 +33,7 @@ from somnia.memory.models import (
     ReconcileDecision,
     SessionDigest,
 )
-from somnia.memory.tokenizer import TiktokenCounter
+from somnia.memories.tokenizer import TiktokenCounter
 from tests.conftest import ROOT, make_device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

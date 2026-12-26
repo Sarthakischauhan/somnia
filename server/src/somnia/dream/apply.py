@@ -23,8 +23,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from somnia.db.client import Conn, user_transaction
-from somnia.db.vectors import to_vector_literal
+from somnia.database import Conn, user_transaction
 from somnia.dream.plan import (
     DreamAction,
     FlagAction,
@@ -34,27 +33,28 @@ from somnia.dream.plan import (
     Rejection,
     SupersedeAction,
 )
-from somnia.dream.review import MemorySlot, PendingSession, Review, same_home
-from somnia.ingestion.redaction import redact_secrets
-from somnia.memory.conflicts import resolve_conflict
-from somnia.memory.curation import InvalidMergeError, merge_memory_rows
-from somnia.memory.dream_protection import is_pinned, pinned_among
-from somnia.memory.dream_provenance import (
+from somnia.dream.protection import is_pinned, pinned_among
+from somnia.dream.provenance import (
     absorb_provenance,
     merge_provenance,
     session_files,
     set_provenance,
 )
-from somnia.memory.memory_store import (
+from somnia.dream.review import MemorySlot, PendingSession, Review, same_home
+from somnia.ingestion.redaction import redact_secrets
+from somnia.memories.conflicts import resolve_conflict
+from somnia.memories.curation import InvalidMergeError, merge_memory_rows
+from somnia.memories.models import Embedder, MemoryCandidate, ProfileSection
+from somnia.memories.run_log import DreamCounts
+from somnia.memories.store import (
     identical_active,
     insert_memory,
     merge_into,
     record_conflict,
     target_for,
 )
-from somnia.memory.models import Embedder, MemoryCandidate, ProfileSection
-from somnia.memory.run_log import DreamCounts
 from somnia.sessions.continuity import CheckpointDraft, create_checkpoint
+from somnia.vectors import to_vector_literal
 
 log = logging.getLogger(__name__)
 

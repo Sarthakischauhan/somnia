@@ -32,9 +32,9 @@ from scripts.spend_guard import GuardedTransport, SpendLedger
 from somnia.cli import format_proposal
 from somnia.config import DreamPolicy, ProviderSettings
 from somnia.dream.agent import DreamAgent
+from somnia.dream.dreaming import run_dream
 from somnia.dream.run import propose
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import SymphonyLlm
+from somnia.memories.inference import SymphonyLlm
 from tests.fixtures.dream_fixture import load_fixture, score, seed
 from tests.fixtures.providers import FakeEmbedder
 from tests.fixtures.scripted_model import TRANSPORT

@@ -13,8 +13,8 @@ import httpx
 import psycopg
 
 from somnia.config import DreamPolicy
-from somnia.db.vectors import to_vector_literal
-from somnia.memory.dreaming import run_dream
+from somnia.dream.dreaming import run_dream
+from somnia.vectors import to_vector_literal
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 
 SESSIONS: list[tuple[str, str, list[str], list[str]]] = [

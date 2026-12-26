@@ -8,11 +8,11 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from somnia.api.app import create_app
-from somnia.api.auth import resolve_dashboard_user
+from somnia.auth.dependencies import resolve_dashboard_user
 from somnia.config import ApiSettings, DreamPolicy
-from somnia.db.client import Conn
-from somnia.memory.dreaming import run_dream
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
+from somnia.main import create_app
 from tests.conftest import FIXED_NOW, make_device, post_session
 from tests.conftest import TestDatabase as Database
 from tests.fixtures.providers import FakeEmbedder, FakeLlm

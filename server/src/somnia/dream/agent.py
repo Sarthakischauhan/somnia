@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field, JsonValue
 from somnia.config import DreamPolicy
 from somnia.dream.plan import DreamPlan, parse_plan
 from somnia.dream.tools import DreamTools
-from somnia.memory.budget import TokenBudget
-from somnia.memory.inference import SymphonyLlm
+from somnia.memories.budget import TokenBudget
+from somnia.memories.inference import SymphonyLlm
 
 SYSTEM_PROMPT = """You are the dream job of Somnia, a memory service for coding agents.
 You curate ONE user's memories: turn new session events into durable memories and

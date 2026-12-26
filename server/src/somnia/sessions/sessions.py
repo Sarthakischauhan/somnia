@@ -4,8 +4,8 @@ from uuid import UUID
 
 from psycopg.rows import class_row
 
-from somnia.api.auth import Principal
-from somnia.db.client import Conn
+from somnia.auth.dependencies import Principal
+from somnia.database import Conn
 from somnia.sessions.models import SessionRecord
 
 _COLUMNS = "id, device_id, repo, branch, git_ref, status, started_at, last_event_at, ended_at"

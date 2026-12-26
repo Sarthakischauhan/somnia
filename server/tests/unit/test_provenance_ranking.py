@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from somnia.memory.ranking import (
+from somnia.retrieval.ranking import (
     MemoryCandidateRow,
     apply_provenance,
     file_proximity_boost,

@@ -8,13 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
-from somnia.db.vectors import to_vector_literal
+from somnia.database import Conn
 from somnia.dream.apply import apply_review
+from somnia.dream.dreaming import run_dream
 from somnia.dream.plan import MergeAction, SupersedeAction
 from somnia.dream.review import Review
-from somnia.memory.dreaming import run_dream
-from somnia.memory.run_log import DreamCounts
+from somnia.memories.run_log import DreamCounts
+from somnia.vectors import to_vector_literal
 from tests.conftest import FIXED_NOW, Device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 

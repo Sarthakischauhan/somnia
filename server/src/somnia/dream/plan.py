@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue, TypeAdapter, ValidationError
 
-from somnia.memory.models import MemoryScope, MemoryType, ProfileSection
+from somnia.memories.models import MemoryScope, MemoryType, ProfileSection
 
 
 class NewMemory(BaseModel):

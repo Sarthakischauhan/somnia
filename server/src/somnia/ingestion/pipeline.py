@@ -6,14 +6,14 @@ from uuid import UUID
 from psycopg.rows import class_row
 from pydantic import BaseModel, JsonValue
 
-from somnia.db.client import Conn
-from somnia.db.vectors import to_vector_literal
+from somnia.database import Conn
 from somnia.ingestion.chunking import chunk_text
 from somnia.ingestion.event_models import EVENT_ADAPTER
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
-from somnia.memory.models import Embedder
-from somnia.memory.usage import flush_usage
+from somnia.memories.models import Embedder
+from somnia.memories.usage import flush_usage
+from somnia.vectors import to_vector_literal
 
 
 class _PendingEvent(BaseModel):

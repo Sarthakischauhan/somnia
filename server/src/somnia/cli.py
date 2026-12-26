@@ -13,9 +13,9 @@ import psycopg
 
 from somnia.config import ProviderSettings, WorkerSettings
 from somnia.dream.agent import DreamAgent
+from somnia.dream.dreaming import run_dream
 from somnia.dream.run import Proposal, dry_run
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
+from somnia.memories.inference import OpenAiEmbedder, SymphonyLlm, embedding_client
 
 
 def format_proposal(proposal: Proposal, cost_usd: Decimal) -> str:

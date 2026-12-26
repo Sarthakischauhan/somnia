@@ -8,11 +8,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from somnia.db.client import Conn
-from somnia.db.vectors import to_vector_literal
-from somnia.memory.retrieval import checkpoint_text
-from somnia.memory.tokenizer import TiktokenCounter
+from somnia.database import Conn
+from somnia.memories.tokenizer import TiktokenCounter
+from somnia.retrieval.service import checkpoint_text
 from somnia.sessions.models import CheckpointRecord
+from somnia.vectors import to_vector_literal
 from tests.conftest import FIXED_NOW, Device
 from tests.fixtures.providers import FakeEmbedder
 
@@ -183,7 +183,7 @@ def test_context_packs_checkpoint_and_memories_under_token_budget(
 def test_handoff_returns_open_tasks_to_a_second_device(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:
-    from somnia.api.auth import generate_device_token, hash_device_token
+    from somnia.auth.dependencies import generate_device_token, hash_device_token
     from tests.conftest import make_device, post_session
 
     session_id = post_session(client, device, ["continue the migration"])

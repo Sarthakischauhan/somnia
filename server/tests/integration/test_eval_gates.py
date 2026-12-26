@@ -13,10 +13,10 @@ from pydantic import SecretStr
 
 from scripts.eval_retrieval import evaluate, load_fixture
 from somnia.config import DreamPolicy, ProviderSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.agent import DreamAgent
-from somnia.memory.dreaming import run_dream
-from somnia.memory.inference import SymphonyLlm
+from somnia.dream.dreaming import run_dream
+from somnia.memories.inference import SymphonyLlm
 from tests.conftest import FIXED_NOW, TestDatabase
 from tests.fixtures.dream_fixture import Score, score, seed
 from tests.fixtures.dream_fixture import load_fixture as load_dream_fixture

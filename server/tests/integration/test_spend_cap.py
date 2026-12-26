@@ -9,9 +9,9 @@ import psycopg
 import pytest
 
 from somnia.config import WorkerSettings
-from somnia.db.client import Conn
-from somnia.memory.spend import reserve_spend, settle_spend
-from somnia.memory.usage import UsageRecord, record_usage
+from somnia.database import Conn
+from somnia.memories.spend import reserve_spend, settle_spend
+from somnia.memories.usage import UsageRecord, record_usage
 from somnia.worker import _tick
 from tests.conftest import TestDatabase, make_device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm

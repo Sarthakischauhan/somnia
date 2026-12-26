@@ -11,17 +11,17 @@ from psycopg.rows import class_row
 from pydantic import BaseModel
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.dream.agent import AgentOutcome, DreamAgent
 from somnia.dream.apply import apply_review, user_dream_lock
+from somnia.dream.protection import archive_expired_and_stale
 from somnia.dream.review import PendingSession, Review, review_plan
 from somnia.dream.tools import DreamTools, MemoryBrief
-from somnia.memory.dream_protection import archive_expired_and_stale
-from somnia.memory.memory_store import decay_unused
-from somnia.memory.models import Embedder, ProfileSection
-from somnia.memory.profile_builder import SectionByType, profile_repos, rebuild_profile
-from somnia.memory.run_log import DreamCounts
-from somnia.memory.usage import flush_usage
+from somnia.memories.models import Embedder, ProfileSection
+from somnia.memories.profile_builder import SectionByType, profile_repos, rebuild_profile
+from somnia.memories.run_log import DreamCounts
+from somnia.memories.store import decay_unused
+from somnia.memories.usage import flush_usage
 
 log = logging.getLogger(__name__)
 

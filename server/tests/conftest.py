@@ -15,10 +15,10 @@ from fastapi.testclient import TestClient
 from psycopg import conninfo
 from pydantic import SecretStr
 
-from somnia.api.app import create_app
-from somnia.api.auth import generate_device_token, hash_device_token
+from somnia.auth.dependencies import generate_device_token, hash_device_token
 from somnia.config import ApiSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
+from somnia.main import create_app
 from tests.fixtures.providers import FakeEmbedder
 
 ROOT = Path(__file__).resolve().parent.parent

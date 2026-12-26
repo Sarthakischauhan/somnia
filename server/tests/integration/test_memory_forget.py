@@ -5,7 +5,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from tests.conftest import Device, make_device
 
 pytestmark = pytest.mark.db

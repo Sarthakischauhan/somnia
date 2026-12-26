@@ -12,11 +12,11 @@ from somnia_agent.hooks import spool_hook
 from somnia_agent.spool import session_dir, set_acked
 from somnia_agent.uploader import CHECKPOINT_MARKER, flush_all
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.ingestion import payload_redaction, redaction
-from tests.conftest import ROOT, Device
+from tests.conftest import REPO_ROOT, Device
 
-FIXTURES = ROOT / "agent" / "tests" / "fixtures" / "claude_code"
+FIXTURES = REPO_ROOT / "agent" / "tests" / "fixtures" / "claude_code"
 
 
 def test_agent_redactor_matches_server() -> None:

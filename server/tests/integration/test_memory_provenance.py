@@ -4,8 +4,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from somnia.db.client import Conn
-from somnia.memory.provenance import normalize_file_paths
+from somnia.database import Conn
+from somnia.memories.provenance import normalize_file_paths
 from tests.conftest import Device, TestDatabase
 
 pytestmark = pytest.mark.db

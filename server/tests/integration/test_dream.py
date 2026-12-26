@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from somnia.config import DreamPolicy
-from somnia.db.client import Conn
-from somnia.memory.dreaming import run_dream
+from somnia.database import Conn
+from somnia.dream.dreaming import run_dream
 from tests.conftest import FIXED_NOW, Device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm
 
@@ -164,7 +164,7 @@ def test_dream_decays_unused_memories_without_deleting(
 
 
 def test_requested_dream_run_is_claimed(service_conn: Conn) -> None:
-    from somnia.memory.run_log import claim_requested_run
+    from somnia.memories.run_log import claim_requested_run
 
     row = service_conn.execute("select public.somnia_request_dream('manual')").fetchone()
     assert row is not None
@@ -219,7 +219,7 @@ def test_scheduled_run_writes_one_row_per_user_and_rls_hides_others(
 def test_global_cron_request_fans_out_per_user_and_marker_has_no_stats(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:
-    from somnia.memory.run_log import claim_requested_run
+    from somnia.memories.run_log import claim_requested_run
     from tests.conftest import make_device
 
     other = make_device(service_conn, "user-b")
@@ -279,7 +279,7 @@ def test_run_timestamps_are_wall_clock_not_logical_now(
 def test_exact_duplicate_keeps_provenance_without_reconcile(
     client: TestClient, device: Device, service_conn: Conn
 ) -> None:
-    from somnia.memory.models import MemoryScope, ReconcileDecision
+    from somnia.memories.models import MemoryScope, ReconcileDecision
 
     class NoReconcile(FakeLlm):
         def reconcile(

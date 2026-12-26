@@ -22,7 +22,7 @@ from somnia_agent.uploader import CHECKPOINT_MARKER, flush_all
 
 from scripts.check_deploy_grants import find_violations
 from somnia.config import WorkerSettings
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.worker import _tick
 from tests.conftest import Device, TestDatabase, make_device
 from tests.fixtures.providers import FakeEmbedder, FakeLlm

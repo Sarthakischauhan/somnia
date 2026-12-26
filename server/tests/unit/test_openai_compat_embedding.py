@@ -1,6 +1,6 @@
 import httpx
 
-from somnia.memory.inference import OpenAiEmbedder
+from somnia.memories.inference import OpenAiEmbedder
 
 
 def test_embedding_response_accepts_gemini_omitted_zero_index() -> None:

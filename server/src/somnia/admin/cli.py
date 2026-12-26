@@ -5,7 +5,7 @@ from uuid import UUID
 
 import psycopg
 
-from somnia.api.auth import generate_device_token, hash_device_token
+from somnia.auth.dependencies import generate_device_token, hash_device_token
 from somnia.config import WorkerSettings
 
 

@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.ingestion.pipeline import process_pending_events
 from tests.conftest import Device, TestDatabase, make_device
 from tests.fixtures.providers import FakeEmbedder

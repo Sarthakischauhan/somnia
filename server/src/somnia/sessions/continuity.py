@@ -5,7 +5,7 @@ from uuid import UUID
 from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
-from somnia.db.client import Conn
+from somnia.database import Conn
 from somnia.sessions.models import CheckpointRecord
 
 CHECKPOINT_COLUMNS = (
