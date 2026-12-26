@@ -193,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if command in {"ingest", "checkpoint", "context"}:
         harness = Harness(args.harness)
         if hosted_by_another_harness(harness):
-            return 0  # the host's own Somnia plugin ingests
+            return 0
         if command == "context":
             return run_context(harness, args.timeout, args.token_budget, args.k)
         return run_ingest(
@@ -231,6 +231,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _export_rules(args.repo)
     if command == "import-markdown":
         return _import_markdown(args.path, args.dry_run)
-    from somnia_agent.mcp_server import run_mcp  # optional dependency
+    from somnia_agent.mcp_server import run_mcp
 
     return run_mcp()

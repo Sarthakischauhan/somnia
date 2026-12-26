@@ -77,7 +77,6 @@ def read_stdin() -> bytes:
 
 
 def running_under_grok() -> bool:
-    # Grok sets this for every hook it runs, including imported Claude Code hooks.
     return bool(os.environ.get(GROK_HOST_ENV))
 
 
@@ -95,7 +94,6 @@ def context_stdout(harness: Harness, event: str, text: str | None) -> str:
     if text is None:
         return ingest_stdout(harness, event)
     if harness is Harness.GROK or event not in _CONTEXT_EVENTS:
-        # Grok ignores stdout for passive events; printing is only useful for manual runs.
         return text
     return json.dumps(
         {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}},
@@ -162,7 +160,7 @@ def context_for(hook: HookEvent, token_budget: int, k: int, http_timeout: float)
     config = load_config()
     if config is None:
         return None
-    directory = spool_hook(hook)  # records the user prompt on UserPromptSubmit
+    directory = spool_hook(hook)
     if hook.prompt:
         spawn_flush()
     git = detect(Path(hook.cwd or "."))
@@ -177,8 +175,6 @@ def context_for(hook: HookEvent, token_budget: int, k: int, http_timeout: float)
             checkpoint_first=checkpoint_first,
         )
     if hook.event == "UserPromptSubmit":
-        # Per-prompt retrieval: profile and checkpoint came at SessionStart; only add
-        # memories not already injected this session.
         seen = _injected(directory)
         fresh = context.model_copy(update={"checkpoint": None, "profile": None})
         text = render_context(fresh, frozenset(seen))

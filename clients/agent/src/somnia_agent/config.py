@@ -55,7 +55,7 @@ def save_config(config: AgentConfig, path: Path | None = None) -> Path:
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(config.model_dump_json(indent=2))
-    os.chmod(target, 0o600)  # O_CREAT mode does not apply to an existing file
+    os.chmod(target, 0o600)
     return target
 
 

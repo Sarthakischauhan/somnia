@@ -53,7 +53,7 @@ def create_device(conn: Conn, name: str) -> CreatedDevice:
         row = conn.execute(
             "select public.somnia_create_device(%s, %s)", (name, hash_device_token(token))
         ).fetchone()
-    except errors.InvalidParameterValue as exc:  # errcode 22023 from somnia_create_device
+    except errors.InvalidParameterValue as exc:
         raise ValueError("invalid device") from exc
     if row is None:
         raise RuntimeError("device creation returned no id")

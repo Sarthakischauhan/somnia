@@ -22,7 +22,6 @@ export function matchesFlags(memory: Pick<Memory, "pinned" | "stale_at">, flags:
   return true;
 }
 
-/** Page a list that was filtered in the dashboard, because the list API has no pinned or stale filter. */
 export function slicePage<T>(items: T[], offset: number, size: number): T[] {
   return items.slice(offset, offset + size);
 }
@@ -45,7 +44,6 @@ export function expiryState(validUntil: string | null, now: Date = new Date()): 
   return until.getTime() <= now.getTime() ? "expired" : "active";
 }
 
-/** Repo sent with a verify verdict. Global memories match any repo, but the API requires one. */
 export function stalenessRepo(repo: string | null): string {
   return repo && repo.trim() ? repo : "global";
 }

@@ -14,8 +14,6 @@ from pydantic import BaseModel
 from somnia.database import Conn
 from somnia.memories.models import Embedder
 
-# gemini-embedding-001 has no entry in the shared catalog. Google's published
-# Gemini Developer API text rate is USD per million input tokens.
 _EMBEDDING_RATES = {"gemini-embedding-001": Decimal("0.15")}
 
 

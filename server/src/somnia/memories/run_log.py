@@ -23,7 +23,6 @@ class DreamCounts(BaseModel):
     conflicts_flagged: int = 0
     memories_coexisting: int = 0
     profile_entries_changed: int = 0
-    # Monitoring (migration 15). None on rows of runs that never got that far.
     dream_mode: Literal["pipeline", "agent"] | None = None
     agent_turns: int | None = None
     agent_tool_calls: int | None = None

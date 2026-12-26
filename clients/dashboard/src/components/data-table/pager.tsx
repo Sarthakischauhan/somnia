@@ -8,12 +8,10 @@ import { PAGE_SIZES } from "@/lib/paging";
 
 export interface PagerProps {
   path: string;
-  /** Current query parameters, including page and size. */
   params: Record<string, string>;
   page: number;
   size: number;
   total: number;
-  /** Prefix for the page and size parameters when a page has two pagers. */
   prefix?: string;
 }
 
@@ -27,7 +25,6 @@ function href(props: PagerProps, changes: Record<string, string | null>): string
   return query ? props.path + "?" + query : props.path;
 }
 
-/** Previous/next buttons, an "x-y of N" label and a page-size selector. Always shown. */
 export function Pager(props: PagerProps) {
   const router = useRouter();
   const prefix = props.prefix ?? "";

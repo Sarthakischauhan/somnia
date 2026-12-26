@@ -22,12 +22,10 @@ export async function GET(request: NextRequest) {
         location = authErrorPath("configuration");
       }
     } catch {
-      // Do not expose the code or provider response in an error page or redirect.
       location = authErrorPath("unavailable");
     }
   }
 
-  // Fixed local paths: never redirect to a query parameter or forwarded host.
   return new NextResponse(null, {
     status: 303,
     headers: { Location: location, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },

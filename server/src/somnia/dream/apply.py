@@ -140,7 +140,6 @@ def _apply_action(
         match action:
             case MergeAction():
                 keep = _resolve(action.keep_id, ids)
-                # A new memory identical to an active one was absorbed by it when written.
                 merged = [m for m in (_resolve(r, ids) for r in action.merge_ids) if m != keep]
                 if not merged:
                     return None
@@ -236,7 +235,6 @@ def _lift_to_repo(conn: Conn, user_id: UUID, branch_id: UUID, now: datetime, why
         raise StaleActionError("memory vanished")
     candidate = MemoryCandidate(type=row[0], scope="repo", content=row[2], confidence=row[3])
     target = target_for(candidate, user_id, row[1], "")
-    # The same learning promoted from two branches lifts to one repo memory, not two.
     existing = identical_active(conn, target, candidate, row[2])
     lifted = existing or insert_memory(conn, target, candidate, row[2], row[4], list(row[5]), now)
     merge_provenance(conn, lifted, [branch_id])
@@ -294,7 +292,7 @@ def _write_sessions(
     sessions' events marked dreamed, in one transaction. A session whose events are no longer
     undreamt (another run finished it) is skipped and its entries rejected. Returns
     ref -> memory id and those rejections."""
-    ids: dict[str, UUID] = {}  # new:<n> ref -> memory id
+    ids: dict[str, UUID] = {}
     rejected: list[Rejection] = []
     contents = [redact_secrets(m.content).text for m in review.new_memories]
     vectors = embedder.embed(contents)

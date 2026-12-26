@@ -132,8 +132,6 @@ def _apply_memories(
             " confidence, source_memory_id, source_session_ids, created_at, updated_at)"
             " values (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " on conflict (profile_id, source_memory_id) where source_memory_id is not null"
-            # A section the user chose (section_pinned) and a learning the user retired
-            # (user_retired) survive the rebuild; everything else follows the memory.
             " do update set section = case when project_profile_entries.section_pinned"
             "   then project_profile_entries.section else excluded.section end,"
             " content = excluded.content, confidence = excluded.confidence,"
@@ -168,7 +166,7 @@ def _apply_checkpoints(
     conn: Conn, profile_id: UUID, user_id: UUID, new: list[_NewCheckpoint], now: datetime
 ) -> int:
     latest: dict[str, _NewCheckpoint] = {}
-    for checkpoint in new:  # ordered by created_at: the last one per branch wins
+    for checkpoint in new:
         latest[checkpoint.branch] = checkpoint
     changed = 0
     for branch, checkpoint in latest.items():

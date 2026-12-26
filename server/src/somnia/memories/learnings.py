@@ -75,7 +75,6 @@ class LearningPage(BaseModel):
 
     items: list[LearningRecord]
     total: int
-    # Matches per section under the same filters with the section filter left out.
     sections: dict[ProfileSection, int]
 
 
@@ -199,15 +198,12 @@ def merge_learnings(conn: Conn, merge: LearningMerge) -> LearningRecord | None:
         or merge_memory_rows(conn, keep.source_memory_id, memory_ids, None, None) is not None
     )
     if not memories_merged:
-        # Raised inside the request transaction, so nothing is committed.
         raise StaleMergeError("a memory behind these learnings was archived or merged")
     conn.execute(
         "update public.project_profile_entries set user_retired = true,"
         " retired_at = now(), updated_at = now() where id = any(%s)",
         ([o.id for o in merged],),
     )
-    # confidence and source_session_ids are not writable by the API role; this security
-    # definer function reads them from the entries just retired above (migration 16).
     conn.execute(
         "select public.somnia_absorb_learnings(%s, %s::uuid[])", (keep.id, [o.id for o in merged])
     )

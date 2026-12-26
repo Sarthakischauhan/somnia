@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from somnia.database import Conn
 from somnia.memories.models import ProfileSection
 
-# Order sections appear in (and are kept in) when packing under a token budget.
 SECTION_PRIORITY: tuple[ProfileSection, ...] = (
     "stack",
     "conventions",

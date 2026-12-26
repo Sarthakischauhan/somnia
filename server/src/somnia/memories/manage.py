@@ -121,7 +121,6 @@ def list_memories(conn: Conn, f: MemoryFilter) -> MemoryPage:
         "limit": f.limit,
         "offset": f.offset,
     }
-    # sort and order are Literal-validated; Identifier/SQL quote them regardless.
     order = sql.SQL(
         "select {columns}{filters} order by {sort} {direction} nulls last, id"
         " limit %(limit)s offset %(offset)s"

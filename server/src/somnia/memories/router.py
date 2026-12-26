@@ -79,7 +79,6 @@ def build_management_router(
 ) -> APIRouter:
     router = APIRouter(tags=["management"])
     Db = Annotated[Conn, Depends(scoped, scope="function")]  # noqa: N806 - type alias
-    # Device tokens are minted and revoked only from a dashboard session.
     DashboardDb = Annotated[Conn, Depends(dashboard, scope="function")]  # noqa: N806
 
     @router.get("/memories")

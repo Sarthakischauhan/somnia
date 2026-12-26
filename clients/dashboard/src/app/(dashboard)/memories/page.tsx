@@ -79,7 +79,6 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
   let total: number;
   let repos: RepoBranch[];
   if (filtered) {
-    // The list API has no pinned or stale filter, so scan the matching rows and page them here.
     const all: Memory[] = [];
     let offset = 0;
     let overviewRepos: RepoBranch[] = [];
@@ -111,7 +110,6 @@ export default async function MemoriesPage({ searchParams }: { searchParams: Pro
 
   const shown = clampPage(paging, total);
   if (shown.page !== paging.page) {
-    // Past the last page (rows archived, or a stale link): go to the last page, filters kept.
     const last = new URLSearchParams(keepParams(params, ["page"]));
     if (shown.page > 1) last.set("page", String(shown.page));
     redirect(last.size ? "/memories?" + last.toString() : "/memories");

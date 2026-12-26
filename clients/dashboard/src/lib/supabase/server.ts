@@ -15,7 +15,6 @@ export async function createSupabaseClient({ writable = false } = {}) {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {
-        // Server Components cannot set cookies; middleware persists refreshes for them.
         if (writable) {
           for (const { name, value, options } of cookiesToSet) {
             cookieStore.set(name, value, options);

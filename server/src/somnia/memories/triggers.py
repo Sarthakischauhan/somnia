@@ -13,7 +13,6 @@ from uuid import UUID
 from somnia.database import Conn
 
 _UNDREAMT = "exists (select 1 from public.events e where e.session_id = s.id and not e.dreamed)"
-# A sweep runs every worker tick: skip repos that already have a run queued or running.
 _NOT_IN_FLIGHT = (
     "not exists (select 1 from public.dream_runs r where r.user_id = s.user_id"
     " and r.repo = s.repo and r.status in ('requested', 'running'))"

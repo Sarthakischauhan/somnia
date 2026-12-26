@@ -5,7 +5,6 @@ import { useTheme } from "next-themes";
 
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 
-/** Icons switch via the `dark` class, so server and client markup match (no hydration flash). */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   return (

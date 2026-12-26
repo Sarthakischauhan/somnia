@@ -14,7 +14,6 @@ export function getSupabaseConfig() {
   }
 }
 
-// No browser Supabase client reads these cookies. Lax allows the OAuth callback's top-level GET.
 export const authCookieOptions = {
   httpOnly: true,
   sameSite: "lax",
