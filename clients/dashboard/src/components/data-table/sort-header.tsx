@@ -11,7 +11,6 @@ export interface SortState {
   order: SortOrder;
 }
 
-/** A column header that links to the same page sorted by this column (toggling direction). */
 export function SortHeader({ label, column, state, className }: { label: string; column: string; state: SortState; className?: string }) {
   const active = state.sort === column;
   const next = new URLSearchParams(state.params);

@@ -13,7 +13,6 @@ export interface MergeItem {
   detail: string;
 }
 
-/** Pick which selected item survives a merge; the rest are superseded (memories) or retired (learnings). */
 export function MergeDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

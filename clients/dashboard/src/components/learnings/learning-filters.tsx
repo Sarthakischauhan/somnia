@@ -28,7 +28,6 @@ export function LearningFilters({ values, repos, size }: { values: LearningFilte
       if (typeof value === "string" && value) params.set(key, value);
       if (value === true) params.set(key, "true");
     }
-    // Keep the page size; a filter change drops page, so it starts again at page 1.
     if (size) params.set("size", size);
     const queryString = params.toString();
     router.replace(queryString ? `/project?${queryString}` : "/project");

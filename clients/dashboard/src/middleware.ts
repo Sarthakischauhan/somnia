@@ -14,7 +14,6 @@ export async function middleware(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, cacheHeaders) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-          // Rebuild the forwarded request so downstream code sees the refreshed cookies.
           const previousCookies = response.cookies.getAll();
           response = NextResponse.next({ request });
           for (const cookie of previousCookies) response.cookies.set(cookie);
@@ -28,7 +27,6 @@ export async function middleware(request: NextRequest) {
       },
     });
 
-    // Cookie refresh only needs the local session. Page rendering verifies the user.
     await supabase.auth.getSession();
   }
 

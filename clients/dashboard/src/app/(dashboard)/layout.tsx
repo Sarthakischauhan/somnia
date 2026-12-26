@@ -12,7 +12,6 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user } = await requireSession();
-  // Persisted by the shadcn sidebar; read server-side so the collapsed state doesn't flash.
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 
   return (

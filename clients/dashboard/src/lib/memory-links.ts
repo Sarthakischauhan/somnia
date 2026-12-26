@@ -37,12 +37,10 @@ function collect(memoryId: string, views: ConflictView[], outcome: LinkedMemory[
   return linked;
 }
 
-/** Memories dreaming kept alongside this one (coexist), one entry per neighbour. */
 export function coexistLinks(memoryId: string, views: ConflictView[]): LinkedMemory[] {
   return collect(memoryId, views, "coexist");
 }
 
-/** Open or resolved disputes that name this memory, with the other side as context. */
 export function conflictContext(memoryId: string, views: ConflictView[]): LinkedMemory[] {
   return collect(memoryId, views, "flagged");
 }

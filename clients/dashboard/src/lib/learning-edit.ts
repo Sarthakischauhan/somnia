@@ -1,6 +1,5 @@
 import type { ProfileSection } from "@/lib/api/types";
 
-/** The PATCH body for a learning edit. */
 export interface LearningPatchBody {
   content?: string;
   section?: ProfileSection;
@@ -10,15 +9,9 @@ export interface LearningPatchBody {
 export interface LearningEdit {
   content: string;
   section: ProfileSection;
-  /** Unpin the section so the next profile rebuild classifies it again. */
   unpin?: boolean;
 }
 
-/**
- * Builds the PATCH body. The section is sent only when the user changed it, because sending a
- * section pins it; saving new wording alone must leave the pin as it was. Unpinning sends
- * section_pinned: false and never a section.
- */
 export function learningPatchBody(
   original: { content: string; section: ProfileSection },
   edit: LearningEdit,

@@ -9,8 +9,6 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createSupabaseClient } from "@/lib/supabase/server";
 
 async function getCallbackUrl() {
-  // Next verifies a Server Action's Origin against its Host (or X-Forwarded-Host).
-  // Require Origin as well, and never take the callback host from form fields or query params.
   const origin = (await headers()).get("origin");
   if (!origin) return null;
 
@@ -35,7 +33,6 @@ export async function signInWithGitHub() {
     try {
       const supabase = await createSupabaseClient({ writable: true });
       if (supabase) {
-        // createServerClient uses PKCE and writes the verifier before this action redirects.
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "github",
           options: { redirectTo: callbackUrl, skipBrowserRedirect: true },
@@ -44,7 +41,6 @@ export async function signInWithGitHub() {
         else if (isAuthServiceUnavailable(error)) failure = authErrorPath("unavailable");
       }
     } catch {
-      // Router errors must not include OAuth details or credentials.
       failure = authErrorPath("unavailable");
     }
   }
@@ -60,7 +56,6 @@ export async function signOut() {
       signedOut = !error;
     }
   } catch {
-    // Do not report success if Supabase did not clear the session.
   }
   redirect(signedOut ? "/login" : authErrorPath("sign-out"));
 }
