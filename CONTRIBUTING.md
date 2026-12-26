@@ -83,6 +83,41 @@ for f in supabase/migrations/*.sql; do psql "$U" -v ON_ERROR_STOP=1 -f "$f"; don
 psql "$U" -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
+### Database, option C: native PostgreSQL 17 + pgvector (no Docker)
+
+For Linux boxes without Docker or the Supabase CLI. Verified on Debian 13 with the distro
+packages PostgreSQL 17.12 and pgvector 0.8.0:
+
+```bash
+sudo apt-get update -qq
+sudo apt-get install -y postgresql-17 postgresql-17-pgvector   # ✅
+sudo pg_ctlcluster 17 main start                               # ✅
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"   # ✅
+psql postgresql://postgres:postgres@localhost:5432/postgres -c "select installed_version from pg_available_extensions where name = 'vector';"   # ✅ 0.8.0
+```
+
+If the distro has no pgvector package, build it from source (📄, from the
+[pgvector README](https://github.com/pgvector/pgvector#installation)):
+
+```bash
+sudo apt-get install -y postgresql-server-dev-17 build-essential git
+git clone --branch v0.8.0 https://github.com/pgvector/pgvector.git /tmp/pgvector
+make -C /tmp/pgvector && sudo make -C /tmp/pgvector install
+```
+
+The tests need no database of their own: with `SOMNIA_TEST_DATABASE_URL` set, the fixture in
+`tests/conftest.py` creates a throwaway database, applies `tests/sql/supabase_shim.sql` and
+every file in `supabase/migrations/`, and drops it at the end. The URL must be a superuser
+that may create databases. No model API keys are needed.
+
+```bash
+export SOMNIA_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+uv run pytest -q                                   # ✅ real Postgres + pgvector
+```
+
+To run the API and worker against this server instead, create `somnia_dev` with the
+`psql -f` loop in option B.
+
 The `search_path` line matters: without it, vector operators in `extensions` aren't found. In
 `.env`, point `SOMNIA_API_DATABASE_URL` (user `somnia_api`, password `somnia_api_local`) and
 `SOMNIA_SERVICE_DATABASE_URL` (user `postgres`) at `127.0.0.1:5432/somnia_dev`.
