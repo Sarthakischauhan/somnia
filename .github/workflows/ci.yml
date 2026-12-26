@@ -33,6 +33,8 @@ jobs:
         run: uv run mypy
       - name: Tests (real Postgres + pgvector)
         run: uv run pytest -v -m "db or not db"
+      - name: Offline eval gate (retrieval recall/MRR and scripted dream eval)
+        run: uv run pytest -v tests/integration/test_eval_gates.py
 
   agent:
     name: somnia-agent CLI
