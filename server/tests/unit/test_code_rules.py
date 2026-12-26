@@ -76,3 +76,20 @@ def test_no_midfile_comments(source_dir: Path) -> None:
     assert files, f"no Python files under {source_dir}"
     violations = [loc for path in files for loc in _midfile_comments(path)]
     assert violations == []
+
+
+def test_single_root_agents_md() -> None:
+    root_agents = ROOT / "AGENTS.md"
+    assert root_agents.is_file(), "AGENTS.md must exist at repo root"
+    lines = root_agents.read_text(encoding="utf-8").splitlines()
+    assert len(lines) <= 60, f"AGENTS.md is {len(lines)} lines (cap is 60)"
+    ignored = {".git", "node_modules", ".venv", "__pycache__", ".next", "dist", "out"}
+    extra: list[str] = []
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        for path in sorted(ROOT.rglob(name)):
+            if any(part in ignored for part in path.parts):
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if rel != "AGENTS.md":
+                extra.append(rel)
+    assert extra == [], f"Only a single root AGENTS.md is allowed; found: {extra}"

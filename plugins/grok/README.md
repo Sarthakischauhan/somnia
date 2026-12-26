@@ -17,7 +17,7 @@ The script:
 - copies `somnia-hooks.json` to `~/.grok/hooks/somnia.json` (personal hooks need no trust step;
   project hooks in `.grok/hooks/` need `/hooks-trust` or `--trust`);
 - runs `grok mcp add somnia -- somnia-agent mcp` (or appends `mcp.toml` to `~/.grok/config.toml`);
-- appends the `AGENTS.md` block to `~/.grok/AGENTS.md`, which Grok loads every session.
+- appends the `grok-rules.md` block to `~/.grok/AGENTS.md`, which Grok loads every session.
 
 Grok imports Claude Code plugins and their hooks automatically, so if the somnia Claude Code
 plugin is also installed, its hooks run inside Grok too. To prevent double ingest,

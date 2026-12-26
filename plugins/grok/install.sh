@@ -26,7 +26,7 @@ echo "MCP server 'somnia' configured"
 # Global rules file: Grok loads ~/.grok/AGENTS.md into every session.
 rules="$grok_home/AGENTS.md"
 if ! grep -q 'somnia:start' "$rules" 2>/dev/null; then
-  { echo; cat "$here/AGENTS.md"; } >> "$rules"
+  { echo; cat "$here/grok-rules.md"; } >> "$rules"
 fi
 echo "retrieval instruction added to $rules"
 
