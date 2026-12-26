@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Pencil } from "lucide-react";
+import { Archive, Pencil, Pin, PinOff } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Memory } from "@/lib/api/types";
 import { archiveMemories, mergeMemories } from "@/lib/curation-actions";
+import { setPinned } from "@/lib/memory-control-actions";
+import { pinLabel, toggledPinned } from "@/lib/memory-create";
 import { formatDateTime } from "@/lib/format";
 
 function isActive(memory: Memory): boolean {
@@ -36,6 +38,17 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
 
   function toggle(id: string) {
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+  }
+
+  function pin(memory: Memory) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await setPinned(memory.id, toggledPinned(memory.pinned));
+      } catch {
+        setError("Could not change the pin. Refresh and try again.");
+      }
+    });
   }
 
   function archive(ids: string[]) {
@@ -104,6 +117,11 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
                   <Link href={`/memories/${memory.id}`} className="hover:underline">
                     {memory.content}
                   </Link>
+                  {memory.pinned && (
+                    <span className="ml-2 inline-flex items-center gap-1 align-middle text-xs text-muted-foreground">
+                      <Pin className="size-3" /> pinned
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline">{memory.type}</Badge>
@@ -118,6 +136,16 @@ export function MemoryTable({ items, sort }: { items: Memory[]; sort: SortState 
                 <TableCell className="text-muted-foreground">{formatDateTime(memory.updated_at)}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`${pinLabel(memory.pinned)} memory`}
+                      title={pinLabel(memory.pinned)}
+                      disabled={!isActive(memory) || pending}
+                      onClick={() => pin(memory)}
+                    >
+                      {memory.pinned ? <PinOff /> : <Pin />}
+                    </Button>
                     <Button size="icon-sm" variant="ghost" aria-label="Edit memory" disabled={!isActive(memory)} onClick={() => setEditing(memory)}>
                       <Pencil />
                     </Button>
