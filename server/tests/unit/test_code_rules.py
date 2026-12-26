@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE_DIRS = (ROOT / "src" / "somnia", ROOT / "agent" / "src" / "somnia_agent")
+ROOT = Path(__file__).resolve().parents[3]
+SOURCE_DIRS = (ROOT / "server" / "src" / "somnia", ROOT / "agent" / "src" / "somnia_agent")
 BANNED = frozenset({"getattr", "hasattr"})
 
 

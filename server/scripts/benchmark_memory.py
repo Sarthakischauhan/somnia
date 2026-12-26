@@ -101,7 +101,7 @@ def database(url: str) -> Iterator[tuple[str, str]]:
             service = make_conninfo(url, dbname=name)
             with psycopg.connect(service, autocommit=True) as conn:
                 conn.execute((ROOT / "tests/sql/supabase_shim.sql").read_text())
-                for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+                for migration in sorted((ROOT.parent / "supabase/migrations").glob("*.sql")):
                     conn.execute(migration.read_text())
                 api_password = os.getenv("SOMNIA_BENCH_API_PASSWORD", "somnia_bench")
                 conn.execute(

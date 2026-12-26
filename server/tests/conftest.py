@@ -22,6 +22,7 @@ from somnia.db.client import Conn
 from tests.fixtures.providers import FakeEmbedder
 
 ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = ROOT.parent
 API_PASSWORD = "somnia_api_test"
 FIXED_NOW = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
@@ -58,7 +59,7 @@ def database() -> Iterator[TestDatabase]:
     service_url = conninfo.make_conninfo(admin_url, dbname=name)
     with psycopg.connect(service_url, autocommit=True) as conn:
         conn.execute((ROOT / "tests/sql/supabase_shim.sql").read_text())
-        for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+        for migration in sorted((REPO_ROOT / "supabase/migrations").glob("*.sql")):
             conn.execute(migration.read_text())
         conn.execute(f"alter role somnia_api login password '{API_PASSWORD}'")
         conn.execute(f'alter database "{name}" set search_path = public, extensions')
