@@ -45,5 +45,7 @@ export const config = {
     "/dreaming/:path*",
     "/sessions/:path*",
     "/devices/:path*",
+    "/usage/:path*",
+    "/reviews/:path*",
   ],
 };
