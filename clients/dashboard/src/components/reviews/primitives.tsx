@@ -243,13 +243,13 @@ export function Size({ of }: { of: { additions: number; deletions: number } }) {
 const PASSED_STATES = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 const RUNNING_STATES = new Set(["QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"]);
 
-function checkIconKind(state: string): "check" | "ring" | "cross" {
+function checkIconKind(state: string): "check" | "running" | "cross" {
   if (PASSED_STATES.has(state)) return "check";
-  if (RUNNING_STATES.has(state)) return "ring";
+  if (RUNNING_STATES.has(state)) return "running";
   return "cross";
 }
 
-function StatusGlyph({ kind, size = 14 }: { kind: "check" | "ring" | "cross" | "talk" | "dash"; size?: number }) {
+function StatusGlyph({ kind, size = 14 }: { kind: "check" | "running" | "cross" | "talk" | "dash"; size?: number }) {
   if (kind === "check") return <Check size={size} strokeWidth={2.2} aria-hidden="true" />;
   if (kind === "cross") return <X size={size} strokeWidth={2.2} aria-hidden="true" />;
   if (kind === "talk") return <MessageSquare size={size} strokeWidth={2} aria-hidden="true" />;
@@ -266,10 +266,10 @@ export function Checks({ checks }: { checks: ChecksSummary | null }) {
     );
   }
   const { failed, running, passed } = checks;
-  const [kind, said]: ["cross" | "ring" | "check", string] = failed
+  const [kind, said]: ["cross" | "running" | "check", string] = failed
     ? ["cross", `${failed} failed`]
     : running
-      ? ["ring", `${running} running`]
+      ? ["running", `${running} running`]
       : ["check", `${passed} passed`];
   return (
     <span className={`gr-checks ${kind}`} title={`Checks: ${said}`}>
@@ -301,11 +301,11 @@ export function CheckList({ checks }: { checks: CheckItem[] }) {
   );
 }
 
-const STANDING: Record<ReviewerState, ["check" | "cross" | "talk" | "ring", string]> = {
+const STANDING: Record<ReviewerState, ["check" | "cross" | "talk" | "running", string]> = {
   approved: ["check", "approved"],
   changes: ["cross", "asked for changes"],
   commented: ["talk", "commented"],
-  asked: ["ring", "has not reviewed yet"],
+  asked: ["running", "has not reviewed yet"],
 };
 
 export function ReviewerBadge({ who, named }: { who: Reviewer; named?: boolean }) {

@@ -470,8 +470,8 @@
 
 .garmrr-root .gr-inbox {
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
@@ -601,8 +601,8 @@
 
 .garmrr-root .gr-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 178px 92px 84px 92px 34px;
-  gap: 14px;
+  grid-template-columns: 26px minmax(0, 1fr) 152px 84px 72px 76px 28px;
+  gap: 10px;
   align-items: center;
   padding: 10px 14px;
   border-top: 1px solid var(--gr-line);
