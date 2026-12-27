@@ -17,7 +17,7 @@ Next.js App Router dashboard for inspecting and curating memories, conflicts, le
 | `app/(dashboard)/reviews/` | Ported `garmrr` GitHub PR review queue, PR overview/gates, unified diff viewer, inline threads, and review/merge actions (accessible via sidebar switcher) |
 | `app/api/reviews/` | Next.js API routes for PR queue, PR detail, review/comment/reply/resolve/viewed/merge mutations, and optional direct GitHub App OAuth |
 | `lib/api/` | Thin Next.js server-only wrapper (`somnia()`) over `@somnia/api` with Supabase session auth |
-| `lib/reviews/` | GitHub GraphQL/REST client, section placement, `garmrr` finding parser, diff parser, encrypted GitHub token cookie session, and sample transport |
+| `lib/reviews/` | GitHub GraphQL/REST client, section placement, `garmrr` finding parser, diff parser, and encrypted GitHub token cookie session |
 | `lib/*-actions.ts`, `lib/memory-*.ts` | Server actions and pure view/validation helpers (unit-tested with `node --test`) |
 
 ## Local Commands

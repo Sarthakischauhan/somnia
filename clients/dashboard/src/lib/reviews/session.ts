@@ -5,7 +5,6 @@ import { cookies } from "next/headers";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createSupabaseClient } from "@/lib/supabase/server";
 import { GitHubClient, type GitHubTransport } from "./github";
-import { getSampleGitHub } from "./sample";
 import type { LiveReviewStatus } from "./types";
 
 const encoder = new TextEncoder();
@@ -46,10 +45,6 @@ export function isGitHubAppOAuthReady(): boolean {
       process.env.GITHUB_CLIENT_SECRET?.trim() &&
       getSessionSecret(),
   );
-}
-
-export function isSampleMode(): boolean {
-  return process.env.GARMRR_SAMPLE === "true";
 }
 
 async function importSealKey(): Promise<CryptoKey | null> {
@@ -135,7 +130,6 @@ export type ReviewContextResult =
   | {
       ok: true;
       github: GitHubTransport;
-      sample: boolean;
       liveStatus?: (repo: string, number: number) => LiveReviewStatus | null;
     }
   | {
@@ -178,22 +172,11 @@ export async function resolveReviewContext(): Promise<ReviewContextResult> {
     }
   }
 
-  if (isSampleMode()) {
-    const sample = getSampleGitHub();
-    return {
-      ok: true,
-      github: sample,
-      sample: true,
-      liveStatus: (repo, number) => sample.liveStatus(repo, number),
-    };
-  }
-
   const token = await readGitHubToken();
   if (token) {
     return {
       ok: true,
       github: new GitHubClient(token),
-      sample: false,
     };
   }
 

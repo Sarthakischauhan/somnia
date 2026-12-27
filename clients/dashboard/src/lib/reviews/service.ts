@@ -17,7 +17,6 @@ const MERGE_BLOCKERS: Record<string, string | null> = {
 
 export interface ReviewServiceOptions {
   botLogin?: string;
-  sample?: boolean;
   liveStatus?: (repo: string, number: number) => LiveReviewStatus | null;
 }
 
@@ -65,7 +64,6 @@ export async function fetchQueueData(
     left,
     more,
     checksHidden: refused.has("statusCheckRollup"),
-    sample: Boolean(options.sample),
   };
 }
 
@@ -127,7 +125,6 @@ export async function fetchPullDetail(
     about: read.overview?.about ?? null,
     overview: read.overview?.url ?? null,
     gates: buildGates(summary, hidden),
-    sample: Boolean(options.sample),
     merge: {
       method: repository.viewerDefaultMergeMethod,
       blocked: mergeBlocked,

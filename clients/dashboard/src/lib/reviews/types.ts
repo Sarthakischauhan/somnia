@@ -117,7 +117,6 @@ export interface QueueData {
   left: string[];
   more: string[];
   checksHidden: boolean;
-  sample: boolean;
 }
 
 export interface Gate {
@@ -192,7 +191,6 @@ export interface PullDetail extends PullRow {
   about: string | null;
   overview: string | null;
   gates: Gate[];
-  sample: boolean;
   newer?: boolean;
   merge: {
     method: MergeMethod;

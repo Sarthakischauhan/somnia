@@ -26,7 +26,6 @@ export async function GET() {
 
   try {
     const data = await fetchQueueData(ctx.github, {
-      sample: ctx.sample,
       liveStatus: ctx.liveStatus,
     });
     return json(data);

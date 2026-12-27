@@ -186,7 +186,6 @@ export function ReviewsProvider({ children }: { children: ReactNode }) {
             <GarmrrDog pose="tile" size={26} />
             <span>PR Review Queue</span>
           </Link>
-          {data?.sample && <span className="gr-sample">Sample data</span>}
           {!needsConnect && (
             <label className="gr-search">
               <Search size={14} aria-hidden="true" />

@@ -76,15 +76,6 @@
   border-radius: 6px;
 }
 
-.garmrr-root .gr-sample {
-  font: 11px var(--gr-mono);
-  color: var(--gr-mute);
-  border: 1px dashed var(--gr-faint);
-  border-radius: 4px;
-  padding: 2px 7px;
-  white-space: nowrap;
-}
-
 .garmrr-root .gr-search {
   display: flex;
   align-items: center;

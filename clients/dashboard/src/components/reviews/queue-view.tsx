@@ -129,7 +129,7 @@ function ConnectGitHubState() {
       </h1>
       <p className="max-w-md text-sm text-muted-foreground">
         {isSetup
-          ? "Configure GITHUB_SESSION_SECRET (32+ chars) for OAuth cookies, GITHUB_TOKEN for a personal access token, or GARMRR_SAMPLE=true for sample data."
+          ? "Configure GITHUB_SESSION_SECRET (32+ chars) for OAuth cookies or GITHUB_TOKEN for a personal access token."
           : "Every open pull request across your repositories — whose turn it is, what garmrr found, and inline review & merge actions under your GitHub account."}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3 pt-1">

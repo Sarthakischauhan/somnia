@@ -37,7 +37,6 @@ export async function GET(
 
   try {
     const data = await fetchPullDetail(ctx.github, `${owner}/${repo}`, Number(number), {
-      sample: ctx.sample,
       liveStatus: ctx.liveStatus,
     });
     return json(data);

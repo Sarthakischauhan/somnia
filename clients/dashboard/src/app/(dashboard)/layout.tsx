@@ -7,15 +7,12 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/lib/auth-actions";
-import { isSampleMode } from "@/lib/reviews/session";
-import { getSupabaseConfig } from "@/lib/supabase/config";
 import { requireSession } from "@/lib/supabase/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const samplePreview = isSampleMode() && !getSupabaseConfig();
-  const user = samplePreview ? { email: "robin (sample)" } : (await requireSession()).user;
+  const { user } = await requireSession();
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 
   return (
