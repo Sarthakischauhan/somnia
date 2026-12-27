@@ -35,15 +35,18 @@ def coexist_neighbors(
             "    then c.candidate_memory_id else c.existing_memory_id end as id"
             "  from public.memory_conflicts c where c.outcome = 'coexist'"
             "  and (c.existing_memory_id = any(%(ids)s) or c.candidate_memory_id = any(%(ids)s)))"
-            " select distinct m.id, m.type, m.scope, m.content, m.confidence,"
+            " select distinct m.id, m.type, m.scope, m.branch, m.content, m.confidence,"
             " 0.0 as similarity, null::bigint as vector_rank, null::bigint as text_rank,"
-            " m.file_paths, m.stale_at, m.stale_reason"
+            " m.file_paths, m.stale_at, m.stale_reason,"
+            " m.cues, m.avoid_when, m.on_failure_only"
             " from public.memories m join linked l on l.id = m.id"
             " where m.superseded_by is null and m.archived_at is null"
+            " and not m.on_failure_only"
             " and (m.valid_until is null or m.valid_until > %(now)s)"
             " and not (m.id = any(%(exclude)s))"
             " and (m.scope = 'global' or (m.repo = %(repo)s"
-            "   and (m.scope = 'repo' or m.branch = %(branch)s)))"
+            "   and (m.scope = 'repo' or m.branch is null"
+            "     or m.branch in ('main', 'master') or m.branch = %(branch)s)))"
             " order by m.confidence desc, m.id",
             {
                 "ids": list(memory_ids),

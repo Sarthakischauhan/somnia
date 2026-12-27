@@ -13,8 +13,20 @@ from somnia_agent.api import SomniaClient, make_http
 from somnia_agent.config import DEFAULT_API_URL, AgentConfig, detect, load_config, save_config
 from somnia_agent.context_format import render_context
 from somnia_agent.events import Harness
-from somnia_agent.hooks import hosted_by_another_harness, run_context, run_ingest
-from somnia_agent.memory_commands import MEMORY_SCOPES, MEMORY_TYPES, forget, remember
+from somnia_agent.hooks import (
+    hosted_by_another_harness,
+    run_compact_context,
+    run_context,
+    run_ingest,
+)
+from somnia_agent.memory_commands import (
+    MEMORY_SCOPES,
+    MEMORY_TYPES,
+    compact_context,
+    forget,
+    recall_failure,
+    remember,
+)
 from somnia_agent.rules import import_markdown, parse_markdown, render_rules
 from somnia_agent.setup_harness import setup_harness
 from somnia_agent.uploader import run_flush
@@ -61,6 +73,29 @@ def build_parser() -> argparse.ArgumentParser:
     remember.add_argument("--file", action="append", default=[], dest="files")
     remember.add_argument("--pin", action="store_true")
     remember.add_argument("--ttl-days", type=float, default=None)
+    remember.add_argument("--cue", action="append", default=[], dest="cues")
+    remember.add_argument("--avoid-when", action="append", default=[], dest="avoid_when")
+    remember.add_argument("--on-failure-only", action="store_true")
+
+    compact = commands.add_parser(
+        "compact-context",
+        help="print compact pinned, branch-scoped, and active-file memories after compaction",
+    )
+    compact.add_argument("--cwd", type=Path, default=Path.cwd())
+    compact.add_argument("--token-budget", type=int, default=1200)
+    compact.add_argument("-k", type=int, default=6)
+    compact.add_argument("--harness", choices=harnesses, default=None)
+    compact.add_argument("--timeout", type=float, default=DEFAULT_CONTEXT_TIMEOUT)
+
+    fallback = commands.add_parser(
+        "recall-failure",
+        help="retrieve top repair procedure after a test or command failure",
+    )
+    fallback.add_argument("--error", required=True)
+    fallback.add_argument("--file", action="append", default=[], dest="files")
+    fallback.add_argument("--branch", default=None)
+    fallback.add_argument("--limit", type=int, default=1)
+    fallback.add_argument("--cwd", type=Path, default=Path.cwd())
 
     forget = commands.add_parser("forget", help="archive a memory by id (never deletes)")
     forget.add_argument("memory_id")
@@ -208,8 +243,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _resume(args.cwd)
     if command == "flush":
         return run_flush()
+    if command == "compact-context":
+        if args.harness is not None:
+            harness = Harness(args.harness)
+            if hosted_by_another_harness(harness):
+                return 0
+            return run_compact_context(harness, args.timeout, args.token_budget, args.k)
+        try:
+            rendered = compact_context(
+                args.cwd, args.token_budget, args.k, timeout_seconds=args.timeout
+            )
+        except httpx.HTTPError:
+            return 0
+        if rendered:
+            print(rendered)
+        return 0
+    if command == "recall-failure":
+        print(recall_failure(args.error, args.files, args.branch, args.limit, args.cwd))
+        return 0
     if command == "remember":
-        message = remember(args.text, args.type, args.scope, args.pin, args.files, args.ttl_days)
+        message = remember(
+            args.text,
+            args.type,
+            args.scope,
+            args.pin,
+            args.files,
+            args.ttl_days,
+            cues=args.cues,
+            avoid_when=args.avoid_when,
+            on_failure_only=args.on_failure_only,
+        )
         print(message)
         return 0 if message.startswith("remembered ") else 1
     if command == "forget":

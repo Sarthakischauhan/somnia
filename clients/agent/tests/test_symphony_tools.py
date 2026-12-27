@@ -18,7 +18,12 @@ def test_symphony_addon_remember_and_search(
     snapshot = load_addons([ADDONS])
     assert not snapshot.failed
     tools = {tool.name: tool for tool in snapshot.tools}
-    assert set(tools) == {"somnia_resume", "somnia_remember", "somnia_search"}
+    assert set(tools) == {
+        "somnia_resume",
+        "somnia_remember",
+        "somnia_search",
+        "somnia_recall_failure",
+    }
     (addon,) = snapshot.loaded
     assert addon.dispose is not None
     module = sys.modules[addon.dispose.__module__]

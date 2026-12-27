@@ -1,5 +1,6 @@
 """Memory writes used by dreaming (service connection, explicit user_id). No deletes."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from psycopg.rows import class_row
 from pydantic import BaseModel
 
 from somnia.database import Conn
+from somnia.memories.cues import normalize_phrases, union_phrases
 from somnia.memories.models import MemoryCandidate
 
 
@@ -78,8 +80,10 @@ def insert_memory(
 ) -> UUID:
     row = conn.execute(
         "insert into public.memories (user_id, type, scope, repo, branch, content, embedding,"
-        " confidence, source_session_ids, created_at, updated_at)"
-        " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s) returning id",
+        " confidence, source_session_ids, created_at, updated_at,"
+        " cues, avoid_when, on_failure_only)"
+        " values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s,"
+        " %s, %s, %s) returning id",
         (
             target.user_id,
             candidate.type,
@@ -92,6 +96,9 @@ def insert_memory(
             source_session_ids,
             now,
             now,
+            normalize_phrases(candidate.cues),
+            normalize_phrases(candidate.avoid_when),
+            candidate.on_failure_only,
         ),
     ).fetchone()
     if row is None:
@@ -108,14 +115,39 @@ def merge_into(
     boost: float,
     session_id: UUID,
     now: datetime,
+    *,
+    cues: Sequence[str] = (),
+    avoid_when: Sequence[str] = (),
+    on_failure_only: bool = False,
 ) -> None:
+    row = conn.execute(
+        "select cues, avoid_when from public.memories where id = %s for update",
+        (memory_id,),
+    ).fetchone()
+    old_cues = [str(item) for item in row[0]] if row is not None else []
+    old_avoid = [str(item) for item in row[1]] if row is not None else []
+    merged_cues = union_phrases(old_cues, cues)
+    merged_avoid = union_phrases(old_avoid, avoid_when)
     conn.execute(
         "update public.memories set content = %s,"
         " embedding = coalesce(%s::extensions.vector, embedding),"
         " confidence = least(1.0, greatest(confidence, %s) + %s),"
         " source_session_ids = array(select distinct unnest(source_session_ids || %s::uuid)),"
+        " cues = %s, avoid_when = %s,"
+        " on_failure_only = on_failure_only or %s,"
         " updated_at = %s where id = %s",
-        (content, vector, candidate_confidence, boost, session_id, now, memory_id),
+        (
+            content,
+            vector,
+            candidate_confidence,
+            boost,
+            session_id,
+            merged_cues,
+            merged_avoid,
+            on_failure_only,
+            now,
+            memory_id,
+        ),
     )
 
 

@@ -54,6 +54,7 @@ def test_mcp_server_exposes_crud_tools(fake_api: FakeApi) -> None:
         "continue_session",
         "forget",
         "pin_memory",
+        "recall_for_failure",
         "remember",
         "report_stale",
         "search_memory",

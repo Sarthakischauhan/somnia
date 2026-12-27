@@ -23,6 +23,7 @@ class ContextItem(BaseModel):
     id: str
     type: MemoryType | None
     scope: MemoryScope | None
+    branch: str | None = None
     content: str
     confidence: float
     similarity: float
@@ -32,6 +33,9 @@ class ContextItem(BaseModel):
     disputed_against: str | None = None
     stale_reason: str | None = None
     stale: bool = False
+    cues: list[str] = []
+    avoid_when: list[str] = []
+    on_failure_only: bool = False
 
 
 def memory_item(memory: RankedMemory, disputed: bool = False) -> ContextItem:
@@ -40,6 +44,7 @@ def memory_item(memory: RankedMemory, disputed: bool = False) -> ContextItem:
         id=str(memory.id),
         type=memory.type,
         scope=memory.scope,
+        branch=memory.branch,
         content=memory.content,
         confidence=memory.confidence,
         similarity=memory.similarity,
@@ -48,6 +53,9 @@ def memory_item(memory: RankedMemory, disputed: bool = False) -> ContextItem:
         disputed=disputed,
         stale=memory.stale,
         stale_reason=memory.stale_reason,
+        cues=list(memory.cues),
+        avoid_when=list(memory.avoid_when),
+        on_failure_only=memory.on_failure_only,
     )
 
 

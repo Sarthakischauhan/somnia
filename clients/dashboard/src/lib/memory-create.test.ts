@@ -16,6 +16,9 @@ function form(overrides: Partial<QuickAddForm> = {}): QuickAddForm {
     validUntil: "",
     filePaths: "",
     gitCommit: "",
+    cues: "",
+    avoidWhen: "",
+    onFailureOnly: false,
     ...overrides,
   };
 }
@@ -33,6 +36,9 @@ test("a repo-scoped procedure builds the create body", () => {
     valid_until: null,
     file_paths: ["src/a.py", "src/b.py"],
     git_commit: "abc123",
+    cues: [],
+    avoid_when: [],
+    on_failure_only: false,
     confidence: 0.85,
   });
 });
@@ -74,4 +80,20 @@ test("pin toggle flips the stored value and labels the action", () => {
   assert.equal(toggledPinned(true), false);
   assert.equal(pinLabel(false), "Pin");
   assert.equal(pinLabel(true), "Unpin");
+});
+
+
+test("cues, avoidWhen, and onFailureOnly are parsed and forwarded", () => {
+  const result = buildQuickAdd(
+    form({
+      cues: "pytest failure, ImportError\npytest failure",
+      avoidWhen: "inside docker, CI only",
+      onFailureOnly: true,
+    }),
+    NOW,
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(result.body.cues, ["pytest failure", "ImportError"]);
+  assert.deepEqual(result.body.avoid_when, ["inside docker", "CI only"]);
+  assert.equal(result.body.on_failure_only, true);
 });

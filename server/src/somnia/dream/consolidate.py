@@ -13,6 +13,7 @@ from somnia.dream.provenance import absorb_provenance, set_provenance
 from somnia.ingestion.event_models import EVENT_ADAPTER, FilesTouchedEvent, GitRefEvent
 from somnia.ingestion.event_text import render_event
 from somnia.ingestion.redaction import redact_secrets
+from somnia.memories.cues import embedding_text, normalize_phrases, union_phrases
 from somnia.memories.models import Embedder, Llm, MemoryCandidate
 from somnia.memories.provenance import union_file_paths
 from somnia.memories.run_log import DreamCounts
@@ -136,26 +137,42 @@ def _apply_candidate(
     provenance: Provenance,
 ) -> None:
     content = redact_secrets(candidate.content).text
-    target = target_for(candidate, session.user_id, session.repo, session.branch)
-    duplicate = identical_active(conn, target, candidate, content)
+    cues = normalize_phrases([redact_secrets(c).text for c in candidate.cues])
+    avoid_when = normalize_phrases([redact_secrets(a).text for a in candidate.avoid_when])
+    cleaned = candidate.model_copy(update={"cues": cues, "avoid_when": avoid_when})
+    target = target_for(cleaned, session.user_id, session.repo, session.branch)
+    duplicate = identical_active(conn, target, cleaned, content)
     if duplicate is not None:
+        stored = conn.execute(
+            "select cues from public.memories where id = %s", (duplicate,)
+        ).fetchone()
+        old_cues = [str(item) for item in stored[0]] if stored is not None else []
+        merged_cues = union_phrases(old_cues, cues)
+        merged_vector = (
+            to_vector_literal(embedder.embed([embedding_text(content, merged_cues)])[0])
+            if merged_cues != old_cues
+            else None
+        )
         merge_into(
             conn,
             duplicate,
             content,
-            None,
-            candidate.confidence,
+            merged_vector,
+            cleaned.confidence,
             policy.merge_confidence_boost,
             session.id,
             now,
+            cues=cues,
+            avoid_when=avoid_when,
+            on_failure_only=cleaned.on_failure_only,
         )
         absorb_provenance(conn, duplicate, provenance.file_paths, provenance.git_commit)
         counts.memories_merged += 1
         return
-    vector = to_vector_literal(embedder.embed([content])[0])
+    vector = to_vector_literal(embedder.embed([embedding_text(content, cues)])[0])
     nearest = nearest_active(conn, target, candidate.scope, vector)
     if nearest is None or nearest.similarity < policy.similarity_threshold:
-        new_id = insert_memory(conn, target, candidate, content, vector, [session.id], now)
+        new_id = insert_memory(conn, target, cleaned, content, vector, [session.id], now)
         set_provenance(conn, new_id, provenance.file_paths, provenance.git_commit)
         counts.memories_added += 1
         return
@@ -170,37 +187,49 @@ def _apply_candidate(
         )
     decided = redact_secrets(decision.content).text
     decided_vector = (
-        vector if decided == content else to_vector_literal(embedder.embed([decided])[0])
+        vector
+        if decided == content
+        else to_vector_literal(embedder.embed([embedding_text(decided, cues)])[0])
     )
     if decision.action == "merge":
+        stored = conn.execute(
+            "select cues from public.memories where id = %s", (nearest.id,)
+        ).fetchone()
+        old_cues = [str(item) for item in stored[0]] if stored is not None else []
+        merged_cues = union_phrases(old_cues, cues)
+        if merged_cues != old_cues or decided != content:
+            decided_vector = to_vector_literal(
+                embedder.embed([embedding_text(decided, merged_cues)])[0]
+            )
         merge_into(
             conn,
             nearest.id,
             decided,
             decided_vector,
-            candidate.confidence,
+            cleaned.confidence,
             policy.merge_confidence_boost,
             session.id,
             now,
+            cues=cues,
+            avoid_when=avoid_when,
+            on_failure_only=cleaned.on_failure_only,
         )
         absorb_provenance(conn, nearest.id, provenance.file_paths, provenance.git_commit)
         counts.memories_merged += 1
         return
     if decision.action == "add":
-        added = insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
+        added = insert_memory(conn, target, cleaned, decided, decided_vector, [session.id], now)
         set_provenance(conn, added, provenance.file_paths, provenance.git_commit)
         counts.memories_added += 1
         return
     if decision.action == "supersede":
         new_id = supersede(
-            conn, nearest.id, target, candidate, decided, decided_vector, session.id, now
+            conn, nearest.id, target, cleaned, decided, decided_vector, session.id, now
         )
         outcome = "superseded"
         counts.memories_superseded += 1
     elif decision.action == "coexist":
-        narrowed = candidate.model_copy(
-            update={"scope": decision.narrowed_scope or candidate.scope}
-        )
+        narrowed = cleaned.model_copy(update={"scope": decision.narrowed_scope or cleaned.scope})
         narrow_target = target_for(narrowed, session.user_id, session.repo, session.branch)
         new_id = insert_memory(
             conn, narrow_target, narrowed, decided, decided_vector, [session.id], now
@@ -208,7 +237,7 @@ def _apply_candidate(
         outcome = "coexist"
         counts.memories_coexisting += 1
     else:
-        new_id = insert_memory(conn, target, candidate, decided, decided_vector, [session.id], now)
+        new_id = insert_memory(conn, target, cleaned, decided, decided_vector, [session.id], now)
         outcome = "flagged"
         counts.conflicts_flagged += 1
     set_provenance(conn, new_id, provenance.file_paths, provenance.git_commit)

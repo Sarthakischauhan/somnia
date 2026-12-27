@@ -104,3 +104,25 @@ def detect(cwd: Path) -> GitInfo:
     repo = (remote and repo_from_remote(remote)) or Path(top or cwd).name or "unknown"
     branch = _git(cwd, "rev-parse", "--abbrev-ref", "HEAD") or "none"
     return GitInfo(repo=repo, branch=branch, ref=_git(cwd, "rev-parse", "HEAD"))
+
+
+def detect_changed_files(cwd: Path, limit: int = 20) -> list[str]:
+    """Repo-relative modified or untracked files for provenance-aware context; never raises."""
+    seen: set[str] = set()
+    files: list[str] = []
+    for args in (
+        ("diff", "--name-only", "HEAD"),
+        ("ls-files", "--others", "--exclude-standard"),
+    ):
+        output = _git(cwd, *args)
+        if not output:
+            continue
+        for line in output.splitlines():
+            path = line.strip()
+            if not path or path in seen:
+                continue
+            seen.add(path)
+            files.append(path)
+            if len(files) >= limit:
+                return files
+    return files

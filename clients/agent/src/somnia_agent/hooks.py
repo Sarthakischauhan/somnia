@@ -16,7 +16,7 @@ from types import FrameType
 from uuid import uuid4
 
 from somnia_agent.api import SomniaClient, make_http
-from somnia_agent.config import detect, load_config
+from somnia_agent.config import detect, detect_changed_files, load_config
 from somnia_agent.context_format import render_context
 from somnia_agent.events import Harness, HookEvent, hook_to_events, parse_hook
 from somnia_agent.spool import (
@@ -163,7 +163,9 @@ def context_for(hook: HookEvent, token_budget: int, k: int, http_timeout: float)
     directory = spool_hook(hook)
     if hook.prompt:
         spawn_flush()
-    git = detect(Path(hook.cwd or "."))
+    work_dir = Path(hook.cwd or ".")
+    git = detect(work_dir)
+    files = detect_changed_files(work_dir)
     checkpoint_first = hook.event == "SessionStart"
     with make_http(config, http_timeout) as http:
         context = SomniaClient(http).context(
@@ -173,6 +175,7 @@ def context_for(hook: HookEvent, token_budget: int, k: int, http_timeout: float)
             k,
             hook.prompt,
             checkpoint_first=checkpoint_first,
+            files=files,
         )
     if hook.event == "UserPromptSubmit":
         seen = _injected(directory)
@@ -196,6 +199,40 @@ def run_context(harness: Harness, timeout_seconds: float, token_budget: int, k: 
             if event == "SessionStart":
                 spawn_background_verify(Path(hook.cwd) if hook.cwd else Path.cwd())
             text = context_for(hook, token_budget, k, http_timeout=timeout_seconds * 0.75)
+    except Exception:
+        text = None
+    _emit(context_stdout(harness, event, text))
+    return 0
+
+
+def run_compact_context(harness: Harness, timeout_seconds: float, token_budget: int, k: int) -> int:
+    """Post-compaction re-injection hook: pinned + branch + active-file memories; fails open."""
+    event = "SessionStart"
+    text: str | None = None
+    try:
+        with hard_deadline(timeout_seconds):
+            raw = read_stdin()
+            work_dir = Path.cwd()
+            if raw.strip():
+                hook = parse_hook(harness, raw)
+                event = hook.event
+                if hook.cwd:
+                    work_dir = Path(hook.cwd)
+            config = load_config()
+            if config is not None:
+                git = detect(work_dir)
+                files = detect_changed_files(work_dir)
+                with make_http(config, timeout_seconds * 0.75) as http:
+                    context = SomniaClient(http).context(
+                        git.repo,
+                        git.branch,
+                        token_budget,
+                        k,
+                        None,
+                        checkpoint_first=True,
+                        files=files,
+                    )
+                text = render_context(context, checkpoint_first=True)
     except Exception:
         text = None
     _emit(context_stdout(harness, event, text))

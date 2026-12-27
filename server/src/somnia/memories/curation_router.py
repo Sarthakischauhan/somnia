@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 
 from somnia.database import Conn
+from somnia.ingestion.redaction import redact_secrets
 from somnia.memories.create import (
     EmptyContentError,
     InvalidCreateValidityError,
@@ -15,6 +16,7 @@ from somnia.memories.create import (
     SupersedeError,
     create_memory,
 )
+from somnia.memories.cues import embedding_text, normalize_phrases
 from somnia.memories.curation import (
     InvalidMergeError,
     MemoryMerge,
@@ -40,6 +42,7 @@ from somnia.memories.manage import (
     MemoryPatch,
     MemoryRecord,
     SortOrder,
+    get_memory,
     patch_memory,
 )
 from somnia.memories.models import Embedder, ProfileSection
@@ -75,8 +78,26 @@ def build_curation_router(scoped: Callable[..., Iterator[Conn]], embedder: Embed
 
     @router.patch("/memories/{memory_id}")
     def patch_memory_route(memory_id: UUID, body: MemoryPatch, db: Db) -> MemoryRecord:
+        vector: str | None = None
+        if body.content is not None or body.cues is not None:
+            existing = get_memory(db, memory_id)
+            if existing is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "memory not found")
+            if body.content is not None:
+                new_content = redact_secrets(body.content).text.strip()
+                if not new_content:
+                    raise HTTPException(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        "content is empty after secret redaction",
+                    )
+                body = body.model_copy(update={"content": new_content})
+            else:
+                new_content = existing.content
+            source_cues = body.cues if body.cues is not None else existing.cues
+            new_cues = normalize_phrases([redact_secrets(p).text for p in source_cues])
+            vector = embedded(embedding_text(new_content, new_cues))
         try:
-            patched = patch_memory(db, memory_id, body, embedded(body.content))
+            patched = patch_memory(db, memory_id, body, vector)
         except InvalidValidityError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
         return found(patched, "memory")
