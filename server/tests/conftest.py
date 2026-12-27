@@ -62,7 +62,11 @@ def database() -> Iterator[TestDatabase]:
         for migration in sorted((REPO_ROOT / "supabase/migrations").glob("*.sql")):
             conn.execute(migration.read_text())
         conn.execute(f"alter role somnia_api login password '{API_PASSWORD}'")
-        conn.execute(f'alter database "{name}" set search_path = public, extensions')
+        # As on Supabase, only the admin role gets `extensions` from the platform; the API
+        # role has just what the migrations give it.
+        conn.execute(
+            f'alter role current_user in database "{name}" set search_path = public, extensions'
+        )
     api_url = conninfo.make_conninfo(service_url, user="somnia_api", password=API_PASSWORD)
     yield TestDatabase(service_url=service_url, api_url=api_url)
     with psycopg.connect(admin_url, autocommit=True) as admin:
