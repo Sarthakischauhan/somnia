@@ -59,6 +59,10 @@ def database() -> Iterator[TestDatabase]:
     service_url = conninfo.make_conninfo(admin_url, dbname=name)
     with psycopg.connect(service_url, autocommit=True) as conn:
         conn.execute((ROOT / "tests/sql/supabase_shim.sql").read_text())
+        # Role settings outlive a test database: clear any from an earlier run on this
+        # server, so only the migrations below can set the API role's search_path.
+        if conn.execute("select 1 from pg_roles where rolname = 'somnia_api'").fetchone():
+            conn.execute("alter role somnia_api reset search_path")
         for migration in sorted((REPO_ROOT / "supabase/migrations").glob("*.sql")):
             conn.execute(migration.read_text())
         conn.execute(f"alter role somnia_api login password '{API_PASSWORD}'")
