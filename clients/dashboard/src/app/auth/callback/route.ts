@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { authErrorPath, isAuthServiceUnavailable } from "@/lib/auth-errors";
+import { safeLocalRedirect } from "@/lib/auth-redirect";
+import { storeGitHubTokenCookie } from "@/lib/reviews/session";
 import { createSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +18,14 @@ export async function GET(request: NextRequest) {
       const supabase = await createSupabaseClient({ writable: true });
       if (supabase) {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!error && data.session) location = "/memories";
-        else if (isAuthServiceUnavailable(error)) location = authErrorPath("unavailable");
+        if (!error && data.session) {
+          if (data.session.provider_token) {
+            await storeGitHubTokenCookie(data.session.provider_token);
+          }
+          location = safeLocalRedirect(params.get("next"), request.nextUrl.origin, { fallback: "/memories" });
+        } else if (isAuthServiceUnavailable(error)) {
+          location = authErrorPath("unavailable");
+        }
       } else {
         location = authErrorPath("configuration");
       }

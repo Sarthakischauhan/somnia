@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { DashboardHeaderTitle, DashboardMainFrame } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -22,14 +23,14 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
           <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-            <span className="text-sm text-muted-foreground">somnia admin</span>
+            <DashboardHeaderTitle />
             <form action={signOut} className="ml-auto flex min-w-0 items-center gap-3">
               <span className="hidden truncate text-xs text-muted-foreground sm:block">{user.email}</span>
               <Button size="sm" variant="outline" type="submit">Sign out</Button>
             </form>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-6xl px-6 py-8">{children}</div>
+            <DashboardMainFrame>{children}</DashboardMainFrame>
           </div>
         </SidebarInset>
       </SidebarProvider>
