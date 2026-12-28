@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { safeLocalRedirect } from "@/lib/auth-redirect";
 import {
   GITHUB_LOGIN_COOKIE,
   GITHUB_SESSION_COOKIE,
@@ -62,7 +63,10 @@ export async function GET(request: NextRequest) {
   });
   if (!sealed) return failed;
 
-  const destination = started.to.startsWith("/reviews") ? started.to : "/reviews";
+  const destination = safeLocalRedirect(started.to, origin, {
+    fallback: "/reviews",
+    requiredPrefix: "/reviews",
+  });
   const response = NextResponse.redirect(new URL(destination, origin), 302);
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(GITHUB_SESSION_COOKIE, sealed, reviewCookieOptions(seconds));

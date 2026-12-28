@@ -3,6 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
+import { safeLocalRedirect } from "../auth-redirect.ts";
 import { reviewActions } from "./actions.ts";
 import { highlightLine } from "./colors.ts";
 import { parseFinding, parseOverview } from "./findings.ts";
@@ -559,4 +560,35 @@ test("parsePatchRows and highlightLine parse unified diffs accurately", () => {
   assert.ok(tokens.some(([kind, value]) => kind === "word" && value === "return"));
   assert.ok(tokens.some(([kind, value]) => kind === "string" && value === '"ok"'));
   assert.ok(tokens.some(([kind]) => kind === "remark"));
+});
+
+test("safeLocalRedirect blocks backslash, protocol-relative, off-site, CRLF, and auth loop redirects", () => {
+  const origin = "https://somnia.example.com";
+  for (const bad of [
+    null,
+    "",
+    "/\\evil.com",
+    "\\/evil.com",
+    "//evil.com",
+    "https://evil.com/reviews",
+    "/reviews\r\nSet-Cookie: bad=1",
+    "/auth/callback",
+    "/auth/error",
+    "/auth",
+  ]) {
+    assert.equal(safeLocalRedirect(bad, origin, { fallback: "/memories" }), "/memories");
+  }
+
+  assert.equal(safeLocalRedirect("/reviews", origin, { fallback: "/memories" }), "/reviews");
+  assert.equal(
+    safeLocalRedirect("/reviews/kennel/harbor/pull/412?tab=files", origin, {
+      fallback: "/reviews",
+      requiredPrefix: "/reviews",
+    }),
+    "/reviews/kennel/harbor/pull/412?tab=files",
+  );
+  assert.equal(
+    safeLocalRedirect("/reviews-evil", origin, { fallback: "/reviews", requiredPrefix: "/reviews" }),
+    "/reviews",
+  );
 });

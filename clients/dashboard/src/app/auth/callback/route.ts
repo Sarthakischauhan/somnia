@@ -1,17 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { authErrorPath, isAuthServiceUnavailable } from "@/lib/auth-errors";
+import { safeLocalRedirect } from "@/lib/auth-redirect";
 import { storeGitHubTokenCookie } from "@/lib/reviews/session";
 import { createSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-
-function safeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/auth/")) {
-    return "/memories";
-  }
-  return raw;
-}
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -28,7 +22,7 @@ export async function GET(request: NextRequest) {
           if (data.session.provider_token) {
             await storeGitHubTokenCookie(data.session.provider_token);
           }
-          location = safeNextPath(params.get("next"));
+          location = safeLocalRedirect(params.get("next"), request.nextUrl.origin, { fallback: "/memories" });
         } else if (isAuthServiceUnavailable(error)) {
           location = authErrorPath("unavailable");
         }

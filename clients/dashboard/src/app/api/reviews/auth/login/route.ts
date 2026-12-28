@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { safeLocalRedirect } from "@/lib/auth-redirect";
 import {
   GITHUB_LOGIN_COOKIE,
   isGitHubAppOAuthReady,
@@ -11,16 +12,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function safeReturnPath(raw: string | null, origin: string): string {
-  try {
-    const target = new URL(raw || "/reviews", origin);
-    if (target.origin === origin && target.pathname.startsWith("/reviews")) {
-      return target.pathname + target.search;
-    }
-  } catch {}
-  return "/reviews";
-}
-
 export async function GET(request: NextRequest) {
   if (!isGitHubAppOAuthReady()) {
     return NextResponse.redirect(new URL("/reviews", request.nextUrl.origin));
@@ -29,7 +20,10 @@ export async function GET(request: NextRequest) {
   const state = randomToken();
   const verifier = randomToken();
   const minutes10 = 600;
-  const to = safeReturnPath(request.nextUrl.searchParams.get("to"), request.nextUrl.origin);
+  const to = safeLocalRedirect(request.nextUrl.searchParams.get("to"), request.nextUrl.origin, {
+    fallback: "/reviews",
+    requiredPrefix: "/reviews",
+  });
   const sealed = await sealPayload("login", {
     state,
     verifier,
